@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,12 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.NavigateBefore
+import androidx.compose.material.icons.automirrored.outlined.NavigateNext
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -35,7 +35,6 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -267,6 +266,10 @@ fun ScheduleScreen(
                                     onNextPeriod = viewModel::navigateNextPeriod,
                                     onJumpToToday = viewModel::jumpToToday,
                                     onSelectDate = viewModel::selectDate,
+                                    onSessionClick = { date, sessionId ->
+                                        viewModel.selectDate(date)
+                                        viewModel.openSessionPreview(sessionId)
+                                    },
                                 )
 
                                 CalendarViewMode.WEEKLY -> DesktopWeeklyColumnsCard(
@@ -292,7 +295,7 @@ fun ScheduleScreen(
                     }
                 }
 
-                // Collapsible Trailing Detail Drawer (Stitch #detail-drawer, 320dp)
+                // Collapsible Trailing Detail Drawer (Stitch #detail-drawer, 328dp expanded / 48dp collapsed rail)
                 if (uiState.isDrawerOpen) {
                     Surface(
                         color = MoallemTheme.colors.surfaceContainerLowest,
@@ -303,7 +306,7 @@ fun ScheduleScreen(
                     ) {
                         DesktopCollapsibleDetailDrawer(
                             uiState = uiState,
-                            onCloseDrawer = { viewModel.setDrawerOpen(false) },
+                            onCollapseDrawer = { viewModel.setDrawerOpen(false) },
                             onToggleDayOff = viewModel::toggleSelectedDayOff,
                             onPreviewSession = viewModel::openSessionPreview,
                             onBackToDayList = { viewModel.openSessionPreview(null) },
@@ -311,6 +314,43 @@ fun ScheduleScreen(
                             onStartAttendance = onStartAttendance ?: onClassClick,
                             onClearFilters = viewModel::clearFilters,
                         )
+                    }
+                } else {
+                    Surface(
+                        color = MoallemTheme.colors.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .width(52.dp)
+                            .fillMaxHeight()
+                            .clickable { viewModel.setDrawerOpen(true) },
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = 16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.NavigateBefore,
+                                        contentDescription = stringResource(Res.string.schedule_drawer_reopen),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            StitchNumericBadge(
+                                text = "${uiState.selectedDaySessions.size}",
+                                containerColor = MoallemTheme.colors.surfaceContainerLow,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
@@ -383,6 +423,10 @@ fun ScheduleScreen(
                         onNextPeriod = viewModel::navigateNextPeriod,
                         onJumpToToday = viewModel::jumpToToday,
                         onSelectDate = viewModel::selectDate,
+                        onSessionClick = { date, sessionId ->
+                            viewModel.selectDate(date)
+                            mobilePreviewSessionId = sessionId
+                        },
                     )
 
                     CalendarViewMode.WEEKLY -> MobileWeeklyStripCard(
@@ -882,6 +926,7 @@ private fun PeriodNavigationBar(
     onNextPeriod: () -> Unit,
     onJumpToToday: () -> Unit,
     showStatusLegend: Boolean = false,
+    showFormatHint: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -891,36 +936,74 @@ private fun PeriodNavigationBar(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                IconButton(onClick = onPreviousPeriod) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MoallemTheme.colors.surfaceContainerLow,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onPreviousPeriod),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.NavigateBefore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
+
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
-                IconButton(onClick = onNextPeriod) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MoallemTheme.colors.surfaceContainerLow,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onNextPeriod),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.NavigateNext,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onJumpToToday),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.action_today),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     )
                 }
             }
 
-            OutlinedButton(
-                onClick = onJumpToToday,
-                shape = RoundedCornerShape(10.dp),
-            ) {
+            if (showFormatHint) {
                 Text(
-                    text = stringResource(Res.string.action_today),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "تنسيق الحصة: المرحلة - الساعة • عنوان الدرس أسفلها",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -950,6 +1033,7 @@ private fun MonthlyCalendarCard(
     onNextPeriod: () -> Unit,
     onJumpToToday: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
+    onSessionClick: (LocalDate, String) -> Unit,
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -969,20 +1053,30 @@ private fun MonthlyCalendarCard(
                 onNextPeriod = onNextPeriod,
                 onJumpToToday = onJumpToToday,
                 showStatusLegend = true,
+                showFormatHint = isDesktop,
             )
 
-            Row(
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MoallemTheme.colors.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                CalendarCalculator.ARABIC_WEEKDAYS_SAT_TO_FRI.forEach { dayName ->
-                    Text(
-                        text = dayName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    CalendarCalculator.ARABIC_WEEKDAYS_SAT_TO_FRI.forEach { dayName ->
+                        Text(
+                            text = dayName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
@@ -1001,6 +1095,7 @@ private fun MonthlyCalendarCard(
                             indicators = uiState.indicatorsByDate[cell.date].orEmpty(),
                             sessions = uiState.sessionsByDate[cell.date].orEmpty(),
                             onClick = { onSelectDate(cell.date) },
+                            onSessionClick = { sessionId -> onSessionClick(cell.date, sessionId) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -1377,35 +1472,36 @@ private fun CalendarDayCellTile(
     indicators: List<SecondaryGrade>,
     sessions: List<ClassSession>,
     onClick: () -> Unit,
+    onSessionClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = MoallemTheme.colors.isDark
     val containerColor = when {
-        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-        isDayOff -> MoallemTheme.colors.warningContainer.copy(alpha = 0.35f)
-        isToday -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-        cell.isInDisplayedMonth -> MoallemTheme.colors.surfaceContainerLow.copy(alpha = 0.45f)
-        else -> Color.Transparent
+        isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+        isDayOff -> MoallemTheme.colors.surfaceContainer.copy(alpha = 0.6f)
+        !cell.isInDisplayedMonth -> MoallemTheme.colors.surfaceContainerLow.copy(alpha = 0.6f)
+        else -> MoallemTheme.colors.surfaceContainerLowest
     }
     val borderColor = when {
         isSelected -> MaterialTheme.colorScheme.primary
         isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        else -> MaterialTheme.colorScheme.outlineVariant
     }
 
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = containerColor,
-        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
+        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
         modifier = modifier
-            .height(if (isDesktop) 78.dp else 56.dp)
+            .heightIn(min = if (isDesktop) 128.dp else 58.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .fillMaxWidth()
+                .padding(horizontal = if (isDesktop) 7.dp else 4.dp, vertical = if (isDesktop) 7.dp else 5.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isDesktop) 6.dp else 4.dp),
             horizontalAlignment = if (isDesktop) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             Row(
@@ -1413,52 +1509,131 @@ private fun CalendarDayCellTile(
                 horizontalArrangement = if (isDesktop) Arrangement.SpaceBetween else Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = cell.date.day.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = when {
-                        isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                        isToday -> MaterialTheme.colorScheme.primary
-                        cell.isInDisplayedMonth -> MaterialTheme.colorScheme.onSurface
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                    },
-                )
-                if (isDayOff && isDesktop) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_day_off),
-                        contentDescription = stringResource(Res.string.schedule_day_off_badge),
-                        tint = MoallemTheme.colors.warning,
-                        modifier = Modifier.size(13.dp),
+                if (isToday && isDesktop) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = cell.date.day.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Text(
+                                text = stringResource(Res.string.action_today),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = cell.date.day.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = when {
+                            isSelected -> MaterialTheme.colorScheme.primary
+                            isToday -> MaterialTheme.colorScheme.primary
+                            cell.isInDisplayedMonth -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.outline
+                        },
                     )
+                }
+
+                if (isDayOff && isDesktop) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MoallemTheme.colors.surfaceContainer,
+                    ) {
+                        Text(
+                            text = "إجازة",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
 
             if (isDayOff) {
-                Text(
-                    text = stringResource(Res.string.schedule_day_off_badge),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MoallemTheme.colors.onWarningContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (!isDesktop) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_day_off),
+                        contentDescription = stringResource(Res.string.schedule_day_off_badge),
+                        tint = MoallemTheme.colors.warning,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
             } else if (isDesktop && sessions.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // Stitch Exact Nested Calendar Class Cards:
+                // Status-tinted outer card -> Inner white chip (grade dot + "1ث - 02:00 م") + lesson title underneath
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     sessions.take(2).forEach { session ->
-                        val (bg, fg, _) = session.grade.containerColors()
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = bg,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = session.startTimeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = fg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                            )
+                        val (statusBg, statusFg) = statusBadgeColors(session.status, isDark = isDark)
+                        val (_, _, gradeDot) = session.grade.containerColors()
+                        val gradeChip = when (session.grade) {
+                            SecondaryGrade.GRADE_ONE -> stringResource(Res.string.grade_one_chip)
+                            SecondaryGrade.GRADE_TWO -> stringResource(Res.string.grade_two_chip)
+                            SecondaryGrade.GRADE_THREE -> stringResource(Res.string.grade_three_chip)
                         }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = statusBg,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onSessionClick(session.id) },
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(5.dp),
+                                    color = MoallemTheme.colors.surfaceContainerLowest.copy(alpha = 0.92f),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(gradeDot),
+                                        )
+                                        Text(
+                                            text = "$gradeChip - ${session.startTimeLabel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = session.topicNote ?: session.groupName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = statusFg,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    if (sessions.size > 2) {
+                        Text(
+                            text = "+${sessions.size - 2}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             } else {
@@ -1484,7 +1659,7 @@ private fun CalendarDayCellTile(
 @Composable
 private fun DesktopCollapsibleDetailDrawer(
     uiState: ScheduleUiState,
-    onCloseDrawer: () -> Unit,
+    onCollapseDrawer: () -> Unit,
     onToggleDayOff: () -> Unit,
     onPreviewSession: (String) -> Unit,
     onBackToDayList: () -> Unit,
@@ -1500,7 +1675,7 @@ private fun DesktopCollapsibleDetailDrawer(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Drawer Header with Close Button (Stitch #detail-drawer)
+        // Drawer Header with Expand/Collapse Toggle Icon (replaces Close X)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1515,13 +1690,22 @@ private fun DesktopCollapsibleDetailDrawer(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            IconButton(onClick = onCloseDrawer) {
-                Icon(
-                    imageVector = Icons.Outlined.Close,
-                    contentDescription = stringResource(Res.string.action_close),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MoallemTheme.colors.surfaceContainerLow,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onCollapseDrawer),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.NavigateNext,
+                        contentDescription = stringResource(Res.string.action_close),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 

@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,7 +81,7 @@ fun AddStudentModal(
         title = stringResource(Res.string.modal_add_student_title),
         subtitle = stringResource(Res.string.modal_add_student_subtitle),
         onDismiss = onDismiss,
-        maxDesktopWidth = 920.dp,
+        maxDesktopWidth = 672.dp,
         headerBadge = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -101,55 +102,18 @@ fun AddStudentModal(
         },
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val isWide = maxWidth >= 700.dp
-            if (isWide) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1.3f),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        AddStudentFormFields(
-                            uiState = uiState,
-                            isWide = true,
-                            viewModel = viewModel,
-                            onCancel = onDismiss,
-                        )
-                    }
-                    StudentQrCard(
-                        studentName = uiState.fullName,
-                        grade = uiState.selectedGrade,
-                        groupName = uiState.selectedGroup?.displayName ?: "لم يتم اختيار مجموعة",
-                        scheduleSummary = uiState.selectedGroup?.scheduleSummary,
-                        monthlyFeeEgp = uiState.autoCalculatedFeeEgp,
-                        qrCode = uiState.previewQrCode,
-                        modifier = Modifier.weight(0.85f),
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    AddStudentFormFields(
-                        uiState = uiState,
-                        isWide = false,
-                        viewModel = viewModel,
-                        onCancel = onDismiss,
-                    )
-                    StudentQrCard(
-                        studentName = uiState.fullName,
-                        grade = uiState.selectedGrade,
-                        groupName = uiState.selectedGroup?.displayName ?: "لم يتم اختيار مجموعة",
-                        scheduleSummary = uiState.selectedGroup?.scheduleSummary,
-                        monthlyFeeEgp = uiState.autoCalculatedFeeEgp,
-                        qrCode = uiState.previewQrCode,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+            val isWide = maxWidth >= 560.dp
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                AddStudentFormFields(
+                    uiState = uiState,
+                    isWide = isWide,
+                    viewModel = viewModel,
+                    onCancel = onDismiss,
+                    showCompactQrStrip = true,
+                )
             }
         }
     }
@@ -316,74 +280,115 @@ private fun AddStudentFormFields(
     isWide: Boolean,
     viewModel: AddStudentViewModel,
     onCancel: () -> Unit,
+    showCompactQrStrip: Boolean = false,
 ) {
-    OutlinedTextField(
-        value = uiState.fullName,
-        onValueChange = viewModel::onFullNameChange,
-        label = { Text("اسم الطالب بالكامل") },
-        placeholder = { Text("مثال: عمر طارق محمود") },
-        isError = uiState.fullNameError != null,
-        supportingText = uiState.fullNameError?.let { err -> { Text(err) } },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
+    val stitchFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MoallemTheme.colors.surfaceContainerLow,
+        unfocusedContainerColor = MoallemTheme.colors.surfaceContainerLow,
     )
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "اسم الطالب بالكامل",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        OutlinedTextField(
+            value = uiState.fullName,
+            onValueChange = viewModel::onFullNameChange,
+            placeholder = { Text("مثال: عمر طارق محمود") },
+            isError = uiState.fullNameError != null,
+            supportingText = uiState.fullNameError?.let { err -> { Text(err) } },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = stitchFieldColors,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 
     if (isWide) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "رقم هاتف الطالب",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedTextField(
+                    value = uiState.phone,
+                    onValueChange = viewModel::onPhoneChange,
+                    placeholder = { Text("010xxxxxxxx") },
+                    isError = uiState.phoneError != null,
+                    supportingText = uiState.phoneError?.let { err -> { Text(err) } },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = stitchFieldColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "رقم هاتف ولي الأمر",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedTextField(
+                    value = uiState.parentPhone,
+                    onValueChange = viewModel::onParentPhoneChange,
+                    placeholder = { Text("010xxxxxxxx") },
+                    isError = uiState.parentPhoneError != null,
+                    supportingText = uiState.parentPhoneError?.let { err -> { Text(err) } },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = stitchFieldColors,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "رقم هاتف الطالب",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             OutlinedTextField(
                 value = uiState.phone,
                 onValueChange = viewModel::onPhoneChange,
-                label = { Text("رقم هاتف الطالب") },
                 placeholder = { Text("010xxxxxxxx") },
                 isError = uiState.phoneError != null,
                 supportingText = uiState.phoneError?.let { err -> { Text(err) } },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f),
+                colors = stitchFieldColors,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "رقم هاتف ولي الأمر",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             OutlinedTextField(
                 value = uiState.parentPhone,
                 onValueChange = viewModel::onParentPhoneChange,
-                label = { Text("رقم هاتف ولي الأمر") },
                 placeholder = { Text("010xxxxxxxx") },
                 isError = uiState.parentPhoneError != null,
                 supportingText = uiState.parentPhoneError?.let { err -> { Text(err) } },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f),
+                colors = stitchFieldColors,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-    } else {
-        OutlinedTextField(
-            value = uiState.phone,
-            onValueChange = viewModel::onPhoneChange,
-            label = { Text("رقم هاتف الطالب") },
-            placeholder = { Text("010xxxxxxxx") },
-            isError = uiState.phoneError != null,
-            supportingText = uiState.phoneError?.let { err -> { Text(err) } },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = uiState.parentPhone,
-            onValueChange = viewModel::onParentPhoneChange,
-            label = { Text("رقم هاتف ولي الأمر") },
-            placeholder = { Text("010xxxxxxxx") },
-            isError = uiState.parentPhoneError != null,
-            supportingText = uiState.parentPhoneError?.let { err -> { Text(err) } },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 
     // Stitch 3-Button Grade Selector (cascades into groupsByGrade)
@@ -459,6 +464,62 @@ private fun AddStudentFormFields(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
+    }
+
+    // Stitch Compact Live QR Preview Strip inside the modal
+    if (showCompactQrStrip) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MoallemTheme.colors.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(Res.drawable.ic_qr_badge),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = uiState.fullName.ifBlank { "معاينة بطاقة QR للطالب" },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${uiState.selectedGrade.localizedShortLabel()} • ${selectedGroup?.displayName ?: "لم يتم اختيار مجموعة"} • ${uiState.autoCalculatedFeeEgp} ج.م",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                StitchNumericBadge(
+                    text = uiState.previewQrCode,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
     }
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

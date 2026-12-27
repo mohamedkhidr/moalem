@@ -79,6 +79,7 @@ import com.moalim.app.navigation.StudentsRoute
 import com.moalim.app.navigation.TopLevelDestination
 import com.moalim.app.ui.attendance.AttendanceScreen
 import com.moalim.app.ui.attendance.AttendanceViewModel
+import com.moalim.app.ui.classdetail.ClassDetailModal
 import com.moalim.app.ui.classdetail.ClassDetailScreen
 import com.moalim.app.ui.classdetail.ClassDetailViewModel
 import com.moalim.app.ui.components.StitchNumericBadge
@@ -150,6 +151,7 @@ fun MoallemShell(
     var showAddStudentModal by rememberSaveable { mutableStateOf(false) }
     var showGroupFormModal by rememberSaveable { mutableStateOf(false) }
     var editingGroupId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeClassDetailId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val activeDestination = when {
         currentDestination?.hasRoute<GroupsRoute>() == true ||
@@ -191,9 +193,7 @@ fun MoallemShell(
                         liveSession = liveSession,
                         overdueCount = overdueCount,
                         onOpenLiveClass = { session ->
-                            navController.navigate(ClassDetailRoute(session.id)) {
-                                launchSingleTop = true
-                            }
+                            activeClassDetailId = session.id
                         },
                         onSelectDestination = ::navigateTo,
                         onToggleTheme = onToggleTheme,
@@ -235,7 +235,7 @@ fun MoallemShell(
                     composable<ScheduleRoute> {
                         ScheduleScreen(
                             onClassClick = { classId ->
-                                navController.navigate(ClassDetailRoute(classId))
+                                activeClassDetailId = classId
                             },
                             onStartAttendance = { classId ->
                                 navController.navigate(AttendanceRoute(classId))
@@ -303,7 +303,20 @@ fun MoallemShell(
                             viewModel = groupDetailsVm,
                             onBack = { navController.popBackStack() },
                             onOpenClass = { classId ->
-                                navController.navigate(ClassDetailRoute(classId))
+                                activeClassDetailId = classId
+                            },
+                            onStartAttendance = { classId ->
+                                navController.navigate(AttendanceRoute(classId))
+                            },
+                            onAddExceptionalClass = {
+                                modalSessionCounter += 1
+                                showAddExceptionalClassModal = true
+                            },
+                            onSwitchGroup = { newGroupId ->
+                                navController.navigate(GroupDetailsRoute(newGroupId)) {
+                                    popUpTo<GroupDetailsRoute> { inclusive = true }
+                                    launchSingleTop = true
+                                }
                             },
                             onEditGroup = { groupId ->
                                 editingGroupId = groupId
@@ -383,6 +396,24 @@ fun MoallemShell(
                         viewModel = addStudentVm,
                         onDismiss = { showAddStudentModal = false },
                         onSaved = { showAddStudentModal = false },
+                    )
+                }
+
+                activeClassDetailId?.let { classId ->
+                    val detailModalVm: ClassDetailViewModel = koinViewModel(
+                        key = "modal-class-detail-$classId",
+                        parameters = { parametersOf(classId) },
+                    )
+                    ClassDetailModal(
+                        viewModel = detailModalVm,
+                        onDismiss = { activeClassDetailId = null },
+                        onOpenAttendance = { id ->
+                            activeClassDetailId = null
+                            navController.navigate(AttendanceRoute(id))
+                        },
+                        onOpenClass = { nextId ->
+                            activeClassDetailId = nextId
+                        },
                     )
                 }
             }

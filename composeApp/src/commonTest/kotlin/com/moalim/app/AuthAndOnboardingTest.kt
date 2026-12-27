@@ -58,9 +58,10 @@ class AuthAndOnboardingTest {
 
         viewModel.nextStep()
         viewModel.nextStep()
+        viewModel.nextStep()
         assertTrue(viewModel.uiState.value.isLastStep)
 
-        viewModel.nextStep() // completes on last step
+        viewModel.nextStep() // completes on last step (step 4 of 4)
         assertTrue(viewModel.uiState.value.isCompleted)
         assertTrue(repository.sessionState.value.hasCompletedOnboarding)
         assertTrue(prefs.loadSession().hasCompletedOnboarding)

@@ -62,14 +62,19 @@ import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
 import com.moalim.app.domain.model.StudentAttendanceEntry
 import com.moalim.app.domain.schedule.CalendarCalculator
+import com.moalim.app.ui.components.StitchAdaptiveModal
 import com.moalim.app.ui.components.StitchGradePill
 import com.moalim.app.ui.components.StitchNumericBadge
 import com.moalim.app.ui.components.StitchStatusPill
+import com.moalim.app.ui.components.localizedLabel
 import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.schedule.statusBadgeColors
 import com.moalim.app.ui.schedule.typeBadgeColors
 import com.moalim.app.ui.theme.MoallemTheme
 import kotlinx.datetime.LocalDate
+import moalim.composeapp.generated.resources.Res
+import moalim.composeapp.generated.resources.schedule_drawer_session_detail
+import org.jetbrains.compose.resources.stringResource
 
 private val TIME_SLOT_PRESETS = listOf(
     "10:00 ص" to "11:30 ص",
@@ -78,6 +83,79 @@ private val TIME_SLOT_PRESETS = listOf(
     "06:00 م" to "07:30 م",
     "08:00 م" to "09:30 م",
 )
+
+/**
+ * Class Details Modal Popup (Desktop centered dialog / Mobile bottom sheet) hosting the full
+ * Upcoming, Completed, and Missed/Cancelled Stitch workspaces without leaving the current screen.
+ */
+@Composable
+fun ClassDetailModal(
+    viewModel: ClassDetailViewModel,
+    onDismiss: () -> Unit,
+    onOpenAttendance: (classId: String) -> Unit,
+    onOpenClass: (classId: String) -> Unit,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val sessionsSource by viewModel.sessionsSource.collectAsStateWithLifecycle()
+    val attendanceSource by viewModel.attendanceSource.collectAsStateWithLifecycle()
+
+    LaunchedEffect(sessionsSource, attendanceSource) {
+        viewModel.refreshFromRepository()
+    }
+
+    val session = uiState.session
+
+    StitchAdaptiveModal(
+        title = session?.groupName ?: stringResource(Res.string.schedule_drawer_session_detail),
+        subtitle = session?.let { "${CalendarCalculator.formatFullArabicDate(it.date)} • ${it.timeRangeLabel}" },
+        onDismiss = onDismiss,
+        maxDesktopWidth = 980.dp,
+        headerBadge = session?.let { s ->
+            {
+                val (bg, fg) = statusBadgeColors(s.status, isDark = MoallemTheme.colors.isDark)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StitchGradePill(grade = s.grade)
+                    StitchStatusPill(
+                        label = s.status.localizedLabel(),
+                        containerColor = bg,
+                        contentColor = fg,
+                        dotColor = if (s.status == ClassSessionStatus.LIVE) MoallemTheme.colors.success else null,
+                    )
+                }
+            }
+        },
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val isWide = maxWidth >= 720.dp
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                ClassDetailWorkspaceBody(
+                    uiState = uiState,
+                    session = session,
+                    isDesktop = isWide,
+                    showHeader = false,
+                    viewModel = viewModel,
+                    onOpenAttendance = { id ->
+                        onDismiss()
+                        onOpenAttendance(id)
+                    },
+                    onOpenClass = onOpenClass,
+                )
+            }
+        }
+    }
+
+    ClassDetailActionDialogs(
+        uiState = uiState,
+        session = session,
+        viewModel = viewModel,
+    )
+}
 
 /**
  * Class Detail Screen matched to Stitch:
@@ -138,100 +216,136 @@ fun ClassDetailScreen(
                 )
             }
 
-            uiState.feedbackMessage?.let { feedback ->
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MoallemTheme.colors.successContainer,
-                    border = BorderStroke(1.dp, MoallemTheme.colors.success.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = MoallemTheme.colors.onSuccessContainer,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = feedback,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MoallemTheme.colors.onSuccessContainer,
-                            )
-                        }
-                        TextButton(onClick = viewModel::clearFeedback) {
-                            Text("إغلاق", color = MoallemTheme.colors.onSuccessContainer)
-                        }
-                    }
-                }
-            }
+            ClassDetailWorkspaceBody(
+                uiState = uiState,
+                session = session,
+                isDesktop = isDesktop,
+                showHeader = true,
+                viewModel = viewModel,
+                onOpenAttendance = onOpenAttendance,
+                onOpenClass = onOpenClass,
+            )
+        }
+    }
 
-            if (session == null) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MoallemTheme.colors.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
+    ClassDetailActionDialogs(
+        uiState = uiState,
+        session = session,
+        viewModel = viewModel,
+    )
+}
+
+@Composable
+private fun ClassDetailWorkspaceBody(
+    uiState: ClassDetailUiState,
+    session: ClassSession?,
+    isDesktop: Boolean,
+    showHeader: Boolean,
+    viewModel: ClassDetailViewModel,
+    onOpenAttendance: (classId: String) -> Unit,
+    onOpenClass: (classId: String) -> Unit,
+) {
+    uiState.feedbackMessage?.let { feedback ->
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MoallemTheme.colors.successContainer,
+            border = BorderStroke(1.dp, MoallemTheme.colors.success.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = MoallemTheme.colors.onSuccessContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Text(
-                        text = "تعذّر العثور على بيانات هذه الحصة.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(20.dp),
+                        text = feedback,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MoallemTheme.colors.onSuccessContainer,
                     )
                 }
-            } else {
-                ClassStitchHeader(session = session)
-
-                when (session.status) {
-                    ClassSessionStatus.UPCOMING,
-                    ClassSessionStatus.LIVE,
-                    -> UpcomingOrLiveWorkspace(
-                        session = session,
-                        roster = uiState.roster,
-                        summary = uiState.summary,
-                        isDesktop = isDesktop,
-                        onStartAttendance = {
-                            if (viewModel.startAttendance()) {
-                                onOpenAttendance(session.id)
-                            }
-                        },
-                        onReschedule = { viewModel.openDialog(ClassDetailDialog.RESCHEDULE) },
-                        onCancel = { viewModel.openDialog(ClassDetailDialog.CANCEL) },
-                    )
-
-                    ClassSessionStatus.COMPLETED -> CompletedWorkspace(
-                        uiState = uiState,
-                        isDesktop = isDesktop,
-                        onLessonNotesChange = viewModel::onLessonNotesChange,
-                        onSaveNotes = viewModel::saveLessonNotes,
-                        onToggleRosterLock = viewModel::toggleRosterEditLock,
-                        onUpdateRosterStatus = viewModel::updateRosterStatus,
-                    )
-
-                    ClassSessionStatus.MISSED,
-                    ClassSessionStatus.CANCELLED,
-                    -> MissedOrCancelledWorkspace(
-                        session = session,
-                        createdMakeupSession = uiState.createdMakeupSession,
-                        onCreateMakeup = { viewModel.openDialog(ClassDetailDialog.CREATE_MAKEUP) },
-                        onOpenMakeup = { makeup -> onOpenClass(makeup.id) },
-                    )
+                TextButton(onClick = viewModel::clearFeedback) {
+                    Text("إغلاق", color = MoallemTheme.colors.onSuccessContainer)
                 }
             }
         }
     }
 
+    if (session == null) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MoallemTheme.colors.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = "تعذّر العثور على بيانات هذه الحصة.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(20.dp),
+            )
+        }
+    } else {
+        if (showHeader) {
+            ClassStitchHeader(session = session)
+        }
+
+        when (session.status) {
+            ClassSessionStatus.UPCOMING,
+            ClassSessionStatus.LIVE,
+            -> UpcomingOrLiveWorkspace(
+                session = session,
+                roster = uiState.roster,
+                summary = uiState.summary,
+                isDesktop = isDesktop,
+                onStartAttendance = {
+                    if (viewModel.startAttendance()) {
+                        onOpenAttendance(session.id)
+                    }
+                },
+                onReschedule = { viewModel.openDialog(ClassDetailDialog.RESCHEDULE) },
+                onCancel = { viewModel.openDialog(ClassDetailDialog.CANCEL) },
+            )
+
+            ClassSessionStatus.COMPLETED -> CompletedWorkspace(
+                uiState = uiState,
+                isDesktop = isDesktop,
+                onLessonNotesChange = viewModel::onLessonNotesChange,
+                onSaveNotes = viewModel::saveLessonNotes,
+                onToggleRosterLock = viewModel::toggleRosterEditLock,
+                onUpdateRosterStatus = viewModel::updateRosterStatus,
+            )
+
+            ClassSessionStatus.MISSED,
+            ClassSessionStatus.CANCELLED,
+            -> MissedOrCancelledWorkspace(
+                session = session,
+                createdMakeupSession = uiState.createdMakeupSession,
+                onCreateMakeup = { viewModel.openDialog(ClassDetailDialog.CREATE_MAKEUP) },
+                onOpenMakeup = { makeup -> onOpenClass(makeup.id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClassDetailActionDialogs(
+    uiState: ClassDetailUiState,
+    session: ClassSession?,
+    viewModel: ClassDetailViewModel,
+) {
     if (session != null) {
         when (uiState.activeDialog) {
             ClassDetailDialog.RESCHEDULE -> ScheduleDateTimeDialog(

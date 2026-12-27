@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,7 +98,7 @@ fun GroupFormModal(
         },
         subtitle = stringResource(Res.string.modal_add_group_subtitle),
         onDismiss = onDismiss,
-        maxDesktopWidth = 700.dp,
+        maxDesktopWidth = 672.dp,
         headerBadge = {
             StitchStatusPill(
                 label = if (uiState.isEditMode) "تعديل" else "جديد",
@@ -225,16 +226,28 @@ private fun GroupFormFields(
     viewModel: GroupFormViewModel,
     onCancel: () -> Unit,
 ) {
-    // Optional Group Name
-    OutlinedTextField(
-        value = uiState.name,
-        onValueChange = viewModel::onNameChange,
-        label = { Text("اسم المجموعة (اختياري)") },
-        placeholder = { Text("اختياري — مثال: مجموعة النخبة") },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
+    val stitchFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MoallemTheme.colors.surfaceContainerLow,
+        unfocusedContainerColor = MoallemTheme.colors.surfaceContainerLow,
     )
+
+    // Optional Group Name (Stitch label above filled input)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "اسم المجموعة (اختياري)",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        OutlinedTextField(
+            value = uiState.name,
+            onValueChange = viewModel::onNameChange,
+            placeholder = { Text("اختياري — مثال: مجموعة النخبة") },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = stitchFieldColors,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 
     // Stitch 3-Button Grade Selector
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -421,18 +434,25 @@ private fun GroupFormFields(
     }
 
     // Monthly Fee (Explicitly NO Room/Hall and NO Max Capacity)
-    OutlinedTextField(
-        value = uiState.monthlyFeeInput,
-        onValueChange = viewModel::onMonthlyFeeChange,
-        label = { Text("الاشتراك الشهري (ج.م)") },
-        placeholder = { Text("مثال: 400") },
-        isError = uiState.feeError != null,
-        supportingText = uiState.feeError?.let { err -> { Text(err) } },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = "الاشتراك الشهري (ج.م)",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        OutlinedTextField(
+            value = uiState.monthlyFeeInput,
+            onValueChange = viewModel::onMonthlyFeeChange,
+            placeholder = { Text("مثال: 400") },
+            isError = uiState.feeError != null,
+            supportingText = uiState.feeError?.let { err -> { Text(err) } },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            shape = RoundedCornerShape(12.dp),
+            colors = stitchFieldColors,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
