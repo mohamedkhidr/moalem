@@ -52,6 +52,24 @@ class SessionRepository(
         )
     }
 
+    fun updateTeacherProfile(
+        fullName: String,
+        subject: String,
+        identifier: String,
+    ) {
+        val current = _sessionState.value
+        val existing = current.teacherProfile
+        val updated = TeacherProfile(
+            fullName = fullName.trim().ifEmpty { existing?.fullName ?: DEFAULT_TEACHER_NAME },
+            subject = subject.trim().ifEmpty { existing?.subject ?: DEFAULT_TEACHER_SUBJECT },
+            identifier = identifier.trim().ifEmpty { existing?.identifier ?: DEFAULT_TEACHER_PHONE },
+        )
+        if (current.isAuthenticated) {
+            sessionPreferences.saveAuthenticatedSession(updated)
+        }
+        _sessionState.update { it.copy(teacherProfile = updated) }
+    }
+
     fun signOut() {
         sessionPreferences.clearAuthenticatedSession()
         _sessionState.update { current ->
@@ -65,5 +83,6 @@ class SessionRepository(
     companion object {
         const val DEFAULT_TEACHER_NAME = "أ. كريم المنصور"
         const val DEFAULT_TEACHER_SUBJECT = "رياضيات"
+        const val DEFAULT_TEACHER_PHONE = "01012345678"
     }
 }

@@ -15,9 +15,9 @@ The Settings screen SHALL provide a Dark/Light appearance toggle that immediatel
 - **THEN** the entire application immediately re-renders in Light mode and persists `"light"` under `moallem_theme`
 
 ### Requirement: Teacher profile, notification, and QR preferences
-The Settings screen SHALL display the active teacher profile (`أ. كريم المنصور • رياضيات` or registered teacher details) alongside toggleable preferences for class reminders, overdue payment alerts, and QR check-in feedback, plus a Sign Out action.
+The Settings screen SHALL provide editable teacher profile fields (`الاسم`, `المادة الأساسية`, `رقم الهاتف`), session defaults (`المدة الافتراضية للحصة` and `العملة`), toggleable preferences for class reminders, overdue payment alerts, and QR check-in feedback, a Save Changes action with confirmation banner, and a Sign Out action.
 
-#### Scenario: Updating notification and QR preferences
+#### Scenario: Updating profile, session defaults, and notification preferences
 - **GIVEN** the teacher is viewing Settings
-- **WHEN** the teacher toggles class reminders, overdue payment alerts, or QR sound feedback
-- **THEN** each preference updates immediately in state and remains accessible alongside the Sign Out action
+- **WHEN** the teacher edits their profile, chooses default session duration or currency, toggles reminders/alerts, and clicks Save Changes
+- **THEN** the updated teacher identity persists in session state, updates the shell badge immediately, and displays a confirmation banner alongside the Sign Out action

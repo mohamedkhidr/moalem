@@ -14,14 +14,22 @@ import kotlinx.coroutines.flow.update
 data class SettingsUiState(
     val teacherName: String = SessionRepository.DEFAULT_TEACHER_NAME,
     val teacherSubject: String = SessionRepository.DEFAULT_TEACHER_SUBJECT,
-    val teacherIdentifier: String = "",
+    val teacherIdentifier: String = SessionRepository.DEFAULT_TEACHER_PHONE,
     val isDarkTheme: Boolean = true,
+    val defaultDurationMinutes: Int = 90,
+    val currencyCode: String = "ج.م",
     val classRemindersEnabled: Boolean = true,
     val overdueAlertsEnabled: Boolean = true,
     val qrAudioFeedbackEnabled: Boolean = true,
+    val showSavedBanner: Boolean = false,
 ) {
     val teacherBadge: String
         get() = "$teacherName • $teacherSubject"
+
+    companion object {
+        val DURATION_OPTIONS = listOf(60, 90, 120)
+        val CURRENCY_OPTIONS = listOf("ج.م", "ر.س", "د.إ")
+    }
 }
 
 class SettingsViewModel(
@@ -31,16 +39,13 @@ class SettingsViewModel(
     val themeSource: StateFlow<ThemeUiState> = themeRepository.uiState
     val sessionSource: StateFlow<SessionState> = sessionRepository.sessionState
 
-    private val _uiState = MutableStateFlow(buildState())
+    private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     fun refresh() {
-        val current = _uiState.value
-        _uiState.value = buildState(
-            classRemindersEnabled = current.classRemindersEnabled,
-            overdueAlertsEnabled = current.overdueAlertsEnabled,
-            qrAudioFeedbackEnabled = current.qrAudioFeedbackEnabled,
-        )
+        _uiState.update { current ->
+            current.copy(isDarkTheme = themeRepository.uiState.value.isDarkTheme)
+        }
     }
 
     fun setDarkTheme(enabled: Boolean) {
@@ -53,36 +58,73 @@ class SettingsViewModel(
         refresh()
     }
 
+    fun onTeacherNameChange(value: String) {
+        _uiState.update { it.copy(teacherName = value, showSavedBanner = false) }
+    }
+
+    fun onTeacherSubjectChange(value: String) {
+        _uiState.update { it.copy(teacherSubject = value, showSavedBanner = false) }
+    }
+
+    fun onTeacherIdentifierChange(value: String) {
+        _uiState.update { it.copy(teacherIdentifier = value, showSavedBanner = false) }
+    }
+
+    fun onDefaultDurationSelected(minutes: Int) {
+        _uiState.update { it.copy(defaultDurationMinutes = minutes, showSavedBanner = false) }
+    }
+
+    fun onCurrencySelected(currency: String) {
+        _uiState.update { it.copy(currencyCode = currency, showSavedBanner = false) }
+    }
+
     fun setClassRemindersEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(classRemindersEnabled = enabled) }
+        _uiState.update { it.copy(classRemindersEnabled = enabled, showSavedBanner = false) }
     }
 
     fun setOverdueAlertsEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(overdueAlertsEnabled = enabled) }
+        _uiState.update { it.copy(overdueAlertsEnabled = enabled, showSavedBanner = false) }
     }
 
     fun setQrAudioFeedbackEnabled(enabled: Boolean) {
-        _uiState.update { it.copy(qrAudioFeedbackEnabled = enabled) }
+        _uiState.update { it.copy(qrAudioFeedbackEnabled = enabled, showSavedBanner = false) }
     }
 
-    private fun buildState(
-        classRemindersEnabled: Boolean = true,
-        overdueAlertsEnabled: Boolean = true,
-        qrAudioFeedbackEnabled: Boolean = true,
-    ): SettingsUiState {
+    fun saveChanges() {
+        val current = _uiState.value
+        sessionRepository.updateTeacherProfile(
+            fullName = current.teacherName,
+            subject = current.teacherSubject,
+            identifier = current.teacherIdentifier,
+        )
+        val persisted = sessionRepository.sessionState.value.teacherProfile
+        _uiState.update {
+            it.copy(
+                teacherName = persisted?.fullName ?: it.teacherName,
+                teacherSubject = persisted?.subject ?: it.teacherSubject,
+                teacherIdentifier = persisted?.identifier ?: it.teacherIdentifier,
+                showSavedBanner = true,
+            )
+        }
+    }
+
+    fun dismissSavedBanner() {
+        _uiState.update { it.copy(showSavedBanner = false) }
+    }
+
+    private fun buildInitialState(): SettingsUiState {
         val profile = sessionRepository.sessionState.value.teacherProfile
         val name = profile?.fullName?.takeIf { it.isNotBlank() }
             ?: SessionRepository.DEFAULT_TEACHER_NAME
         val subject = profile?.subject?.takeIf { it.isNotBlank() }
             ?: SessionRepository.DEFAULT_TEACHER_SUBJECT
+        val identifier = profile?.identifier?.takeIf { it.isNotBlank() }
+            ?: SessionRepository.DEFAULT_TEACHER_PHONE
         return SettingsUiState(
             teacherName = name,
             teacherSubject = subject,
-            teacherIdentifier = profile?.identifier.orEmpty(),
+            teacherIdentifier = identifier,
             isDarkTheme = themeRepository.uiState.value.isDarkTheme,
-            classRemindersEnabled = classRemindersEnabled,
-            overdueAlertsEnabled = overdueAlertsEnabled,
-            qrAudioFeedbackEnabled = qrAudioFeedbackEnabled,
         )
     }
 }

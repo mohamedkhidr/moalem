@@ -116,5 +116,21 @@ class StatisticsAndSettingsTest {
         assertFalse(vm.uiState.value.classRemindersEnabled)
         assertFalse(vm.uiState.value.overdueAlertsEnabled)
         assertFalse(vm.uiState.value.qrAudioFeedbackEnabled)
+
+        // Editable profile & session defaults persist on Save Changes
+        vm.onTeacherNameChange("أ. محمد خضر")
+        vm.onTeacherSubjectChange("فيزياء")
+        vm.onTeacherIdentifierChange("01099887766")
+        vm.onDefaultDurationSelected(120)
+        vm.onCurrencySelected("ر.س")
+        vm.saveChanges()
+
+        assertTrue(vm.uiState.value.showSavedBanner)
+        assertEquals("أ. محمد خضر • فيزياء", vm.uiState.value.teacherBadge)
+        assertEquals("أ. محمد خضر", sessionRepo.sessionState.value.teacherProfile?.fullName)
+        assertEquals("فيزياء", sessionRepo.sessionState.value.teacherProfile?.subject)
+        assertEquals("01099887766", sessionRepo.sessionState.value.teacherProfile?.identifier)
+        assertEquals(120, vm.uiState.value.defaultDurationMinutes)
+        assertEquals("ر.س", vm.uiState.value.currencyCode)
     }
 }
