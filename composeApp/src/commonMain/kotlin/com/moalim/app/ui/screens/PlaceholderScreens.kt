@@ -29,14 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.moalim.app.ui.theme.MoallemTheme
 
 @Composable
-fun GroupsPlaceholderScreen() {
-    PlaceholderContainer(
-        title = "المجموعات",
-        subtitle = "دليل المجموعات وتفاصيل الحصص والاشتراك الشهري.",
-    )
-}
-
-@Composable
 fun StudentsPlaceholderScreen() {
     PlaceholderContainer(
         title = "الطلاب",

@@ -61,6 +61,8 @@ import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
 import com.moalim.app.navigation.AttendanceRoute
 import com.moalim.app.navigation.ClassDetailRoute
+import com.moalim.app.navigation.GroupDetailsRoute
+import com.moalim.app.navigation.GroupFormRoute
 import com.moalim.app.navigation.GroupsRoute
 import com.moalim.app.navigation.PaymentsRoute
 import com.moalim.app.navigation.ScheduleRoute
@@ -72,8 +74,12 @@ import com.moalim.app.ui.attendance.AttendanceScreen
 import com.moalim.app.ui.attendance.AttendanceViewModel
 import com.moalim.app.ui.classdetail.ClassDetailScreen
 import com.moalim.app.ui.classdetail.ClassDetailViewModel
+import com.moalim.app.ui.groups.GroupDetailsScreen
+import com.moalim.app.ui.groups.GroupDetailsViewModel
+import com.moalim.app.ui.groups.GroupFormScreen
+import com.moalim.app.ui.groups.GroupFormViewModel
+import com.moalim.app.ui.groups.GroupsScreen
 import com.moalim.app.ui.schedule.ScheduleScreen
-import com.moalim.app.ui.screens.GroupsPlaceholderScreen
 import com.moalim.app.ui.screens.PaymentsPlaceholderScreen
 import com.moalim.app.ui.screens.SettingsPlaceholderScreen
 import com.moalim.app.ui.screens.StatisticsPlaceholderScreen
@@ -110,7 +116,9 @@ fun MoallemShell(
     val liveSession = allSessions.firstOrNull { it.status == ClassSessionStatus.LIVE }
 
     val activeDestination = when {
-        currentDestination?.hasRoute<GroupsRoute>() == true -> TopLevelDestination.GROUPS
+        currentDestination?.hasRoute<GroupsRoute>() == true ||
+            currentDestination?.hasRoute<GroupDetailsRoute>() == true ||
+            currentDestination?.hasRoute<GroupFormRoute>() == true -> TopLevelDestination.GROUPS
         currentDestination?.hasRoute<StudentsRoute>() == true -> TopLevelDestination.STUDENTS
         currentDestination?.hasRoute<PaymentsRoute>() == true -> TopLevelDestination.PAYMENTS
         currentDestination?.hasRoute<StatisticsRoute>() == true -> TopLevelDestination.STATISTICS
@@ -221,7 +229,43 @@ fun MoallemShell(
                         )
                     }
                     composable<GroupsRoute> {
-                        GroupsPlaceholderScreen()
+                        GroupsScreen(
+                            onOpenGroup = { groupId ->
+                                navController.navigate(GroupDetailsRoute(groupId))
+                            },
+                            onAddGroup = {
+                                navController.navigate(GroupFormRoute(groupId = null))
+                            },
+                        )
+                    }
+                    composable<GroupDetailsRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<GroupDetailsRoute>()
+                        val groupDetailsVm: GroupDetailsViewModel = koinViewModel(
+                            key = "group-details-${route.groupId}",
+                            parameters = { parametersOf(route.groupId) },
+                        )
+                        GroupDetailsScreen(
+                            viewModel = groupDetailsVm,
+                            onBack = { navController.popBackStack() },
+                            onOpenClass = { classId ->
+                                navController.navigate(ClassDetailRoute(classId))
+                            },
+                            onEditGroup = { groupId ->
+                                navController.navigate(GroupFormRoute(groupId = groupId))
+                            },
+                        )
+                    }
+                    composable<GroupFormRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<GroupFormRoute>()
+                        val formVm: GroupFormViewModel = koinViewModel(
+                            key = "group-form-${route.groupId ?: "new"}",
+                            parameters = { parametersOf(route.groupId) },
+                        )
+                        GroupFormScreen(
+                            viewModel = formVm,
+                            onBack = { navController.popBackStack() },
+                            onSaved = { navController.popBackStack() },
+                        )
                     }
                     composable<StudentsRoute> {
                         StudentsPlaceholderScreen()

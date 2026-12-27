@@ -44,6 +44,16 @@ data class AttendanceRoute(
     val classId: String,
 )
 
+@Serializable
+data class GroupDetailsRoute(
+    val groupId: String,
+)
+
+@Serializable
+data class GroupFormRoute(
+    val groupId: String? = null,
+)
+
 enum class TopLevelDestination(
     val route: Any,
     val desktopLabel: String,
