@@ -10,8 +10,8 @@ fun main() = application {
     initKoin()
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Moalim",
-        state = rememberWindowState(width = 960.dp, height = 680.dp),
+        title = "مُعلّم",
+        state = rememberWindowState(width = 1200.dp, height = 780.dp),
     ) {
         App()
     }

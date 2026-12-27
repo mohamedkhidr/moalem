@@ -1,0 +1,77 @@
+schema: spec-driven
+
+context: |
+  Project: مُعلّم (Moallem) — RTL Arabic teacher management platform built with Kotlin Multiplatform + Compose Multiplatform targeting Android, iOS, and Desktop (JVM).
+  Package / App ID: `com.moalim.app` (`Moalim`).
+  Tech Stack (MANDATORY — do not substitute):
+    - UI: Compose Multiplatform (Material 3) with shared screens in `composeApp/src/commonMain`
+    - Architecture: MVVM with Multiplatform `androidx.lifecycle.ViewModel` + immutable `StateFlow<UiState>` (`collectAsStateWithLifecycle`) per screen/feature
+    - DI: Koin (`koin-core`, `koin-compose`, `koin-compose-viewmodel`, `koin-compose-viewmodel-navigation`, `koin-android`)
+    - Local DB & Preferences: Room KMP + `BundledSQLiteDriver` (`androidx.sqlite:sqlite-bundled`) + KSP for offline persistence (groups, students, schedules, attendance, payments), plus persistent key-value storage for `moallem_theme` (`"dark"` default, `"light"` override)
+    - Networking: Ktor Client (`OkHttp` on Android & Desktop JVM, `Darwin` on iOS) + `ContentNegotiation` + `kotlinx-serialization-json`
+    - Navigation: JetBrains Compose Multiplatform `navigation-compose` with type-safe `@Serializable` routes
+    - Time/Date: `kotlinx-datetime`
+    - Native Bridges (`expect`/`actual` in `composeApp/src/<target>Main`): Platform metadata, HTTP engine, theme/preferences persistence, QR scanning & generation
+    - Testing: `kotlin-test`, `kotlinx-coroutines-test` in `composeApp/src/commonTest`
+  Design System ("مُعلّم / Moallem" — Dark-First RTL Arabic):
+    - Strict RTL Arabic layout (`LayoutDirection.Rtl`) across Android, iOS, and Desktop.
+    - Dark mode is the default; Light mode is toggleable and persisted under `moallem_theme` without flash on startup.
+    - Exact color tokens:
+      - Light: `background #F6F8FB`, `primary #2563EB`, `on-surface #0F172A`, `on-surface-variant #475569`
+      - Dark: `background #0B1120`, `surface-container-lowest #111827`, `surface-container-low #1E293B`, `primary #60A5FA`, `on-primary #0B1120`, `on-surface #F8FAFC`, `on-surface-variant #CBD5E1`, `outline #94A3B8`
+      - Grade accents: `grade-one #2563EB` (`الأول الثانوي`), `grade-two #16A34A` (`الثاني الثانوي`), `grade-three #EA580C` (`الثالث الثانوي`)
+    - Typography: `Cairo` (600, 700) for headings + `IBM Plex Sans Arabic` (400, 500, 600) for body.
+    - Responsive shared navigation shell:
+      - Desktop: Top tab bar (`الجدول والحصص`, `المجموعات`, `الطلاب`, `المالية`, `الإحصائيات`), live class pill, teacher badge (`أ. كريم المنصور • رياضيات`).
+      - Mobile (Android/iOS): Bottom navigation bar (`الرئيسية`, `المجموعات`, `الطلاب`, `المالية`) with bottom content clearance.
+    - All WCAG AA contrast ratios must pass in both dark and light modes.
+  Domain & Product Invariants (DO NOT VIOLATE):
+    - Calendar runs Saturday–Friday (`السبت`–`الجمعة`) in RTL; selecting any day immediately updates the class list (side list on Desktop, below-calendar list on Mobile).
+    - Group Details MUST apply the exact same class state scenarios and filter logic (`الكل`, `قادمة`, `مكتملة`, `فائتة / ملغاة`) as the home Weekly Schedule.
+    - Add/Edit Group: Group Name (`اسم المجموعة`) is OPTIONAL; Friday (`الجمعة`) MUST be selectable; NEVER include Room/Hall (`القاعة`) or Max Capacity (`السعة القصوى`) fields.
+    - Add Student: Changing Grade (`الصف الدراسي`) immediately filters available Groups (`تحديد المجموعة`) by grade and updates the live Student QR Card preview in real time.
+    - Class Creation Scope:
+      - Standalone Add Class form creates **Exceptional Classes Only** (`حصة استثنائية فقط`) — NEVER show `مجدولة` or `تعويضية` type selectors there.
+      - Regular/recurring classes are generated only from group schedules.
+      - Makeup classes (`حصة تعويضية`) are created EXCLUSIVELY from Missed / Cancelled (`فائتة / ملغاة`) class screens.
+  Workflow:
+    - Each feature maps 1-to-1 to Issues `#1`–`#10` in `github_issues_for_ai_agents.md` and `openspec/changes/<issue-slug>/`.
+
+rules:
+  proposal:
+    - "Reference the linked Issue number from `github_issues_for_ai_agents.md` (e.g., `Refs #1` / `Closes #1`)."
+    - Clearly list what is in scope and out of scope across `commonMain`, Android, iOS, and Desktop (JVM).
+  specs:
+    - Use Given/When/Then scenarios covering RTL Arabic layout, dark & light theme tokens, responsive Desktop vs. Mobile layouts, and domain edge cases.
+    - Verify all product invariants (e.g., no Room/Max Capacity, Friday included, Exceptional-only Add Class, Makeup-only from Missed/Cancelled).
+  design:
+    - Define the `UiState`, ViewModel actions/events, Room entities/DAOs (when applicable), Koin modules, type-safe navigation routes, and any `expect`/`actual` platform bridges.
+  tasks:
+    - "Break implementation into small verifiable steps: data/domain layer → ViewModel + unit tests (`commonTest`) → Compose Multiplatform UI → Android/iOS/Desktop wiring."
+
+operations:
+  apply:
+    guidance:
+      - Read `openspec/project.md` and `openspec/changes/<change-name>/tasks.md` before coding.
+      - Do not alter Moallem design tokens, RTL Arabic defaults, or the defined tech stack without updating `openspec/project.md` and `openspec/config.yaml`.
+      - Keep all UI copy in clear Arabic with accessible contrast in both dark and light themes.
+      - Mark each task `- [x]` in `tasks.md` as it is completed and verified.
+  archive:
+    guidance:
+      - Verify all unit tests and Desktop/Android builds pass and all `tasks.md` items are checked before archiving.
+
+lifecycle:
+  actions:
+    verify-kmp-build:
+      title: Verify KMP tests, Android, and Desktop builds
+      instructions: Run `.\gradlew.bat :composeApp:jvmTest :composeApp:testDebugUnitTest :composeApp:assembleDebug :composeApp:jvmJar` (with JDK 17+) and `openspec validate` for the active change.
+    check-issue-sync:
+      title: Verify linked issue acceptance criteria before archiving
+      instructions: Confirm all acceptance criteria for the linked issue in `github_issues_for_ai_agents.md` (and GitHub Issue if tracked) are satisfied.
+  triggers:
+    - on: change.apply.completed
+      action: verify-kmp-build
+      mode: suggest
+    - on: change.archive.before
+      action: check-issue-sync
+      mode: suggest

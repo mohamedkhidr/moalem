@@ -1,3 +1,14 @@
 <resources>
-    <string name="app_name">Moalim</string>
+    <string name="app_name">مُعلّم</string>
+    <string name="nav_schedule_desktop">الجدول والحصص</string>
+    <string name="nav_schedule_mobile">الرئيسية</string>
+    <string name="nav_groups">المجموعات</string>
+    <string name="nav_students">الطلاب</string>
+    <string name="nav_payments">المالية</string>
+    <string name="nav_statistics">الإحصائيات</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="teacher_badge">أ. كريم المنصور • رياضيات</string>
+    <string name="live_class_pill">حصة جارية • الآن</string>
+    <string name="toggle_theme_light">التبديل للوضع الفاتح</string>
+    <string name="toggle_theme_dark">التبديل للوضع الداكن</string>
 </resources>

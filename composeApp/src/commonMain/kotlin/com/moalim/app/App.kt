@@ -1,45 +1,29 @@
 package com.moalim.app
 
 import androidx.compose.runtime.Composable
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
-import com.moalim.app.navigation.DetailsRoute
-import com.moalim.app.navigation.HomeRoute
-import com.moalim.app.ui.screens.DetailsScreen
-import com.moalim.app.ui.screens.HomeScreen
-import com.moalim.app.ui.theme.MoalimTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.ui.shell.MoallemShell
+import com.moalim.app.ui.theme.MoallemTheme
+import com.moalim.app.ui.theme.ThemeViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-fun App() {
-    MoalimTheme {
-        val navController = rememberNavController()
+fun App(
+    onThemeChanged: (isDarkTheme: Boolean) -> Unit = {},
+    themeViewModel: ThemeViewModel = koinViewModel(),
+) {
+    val themeUiState by themeViewModel.uiState.collectAsStateWithLifecycle()
 
-        NavHost(
-            navController = navController,
-            startDestination = HomeRoute,
-        ) {
-            composable<HomeRoute> {
-                HomeScreen(
-                    onOpenDetails = { title, platformName ->
-                        navController.navigate(
-                            DetailsRoute(
-                                title = title,
-                                platformName = platformName,
-                            ),
-                        )
-                    },
-                )
-            }
-            composable<DetailsRoute> { backStackEntry ->
-                val route = backStackEntry.toRoute<DetailsRoute>()
-                DetailsScreen(
-                    title = route.title,
-                    platformName = route.platformName,
-                    onBack = { navController.popBackStack() },
-                )
-            }
-        }
+    LaunchedEffect(themeUiState.isDarkTheme) {
+        onThemeChanged(themeUiState.isDarkTheme)
+    }
+
+    MoallemTheme(darkTheme = themeUiState.isDarkTheme) {
+        MoallemShell(
+            isDarkTheme = themeUiState.isDarkTheme,
+            onToggleTheme = themeViewModel::toggleTheme,
+        )
     }
 }
