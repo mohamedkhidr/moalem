@@ -3,7 +3,9 @@ package com.moalim.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -14,6 +16,7 @@ import com.moalim.app.navigation.AuthRoute
 import com.moalim.app.navigation.MainShellRoute
 import com.moalim.app.navigation.OnboardingRoute
 import com.moalim.app.navigation.SplashRoute
+import com.moalim.app.navigation.TopLevelDestination
 import com.moalim.app.ui.auth.AuthScreen
 import com.moalim.app.ui.onboarding.OnboardingScreen
 import com.moalim.app.ui.onboarding.SplashScreen
@@ -23,6 +26,21 @@ import com.moalim.app.ui.theme.ProvideAppLocale
 import com.moalim.app.ui.theme.ThemeViewModel
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+
+private enum class RootStage {
+    SPLASH,
+    ONBOARDING,
+    AUTH,
+    MAIN_SHELL,
+    ;
+
+    fun toRoute(): Any = when (this) {
+        SPLASH -> SplashRoute
+        ONBOARDING -> OnboardingRoute
+        AUTH -> AuthRoute
+        MAIN_SHELL -> MainShellRoute
+    }
+}
 
 @Composable
 fun App(
@@ -39,15 +57,19 @@ fun App(
         onThemeChanged(themeUiState.isDarkTheme)
     }
 
-    // Keep NavControllers above ProvideAppLocale so switching language keeps the active screen intact.
-    val rootNavController = rememberNavController()
-    val shellNavController = rememberNavController()
-    val startDestination: Any = remember {
-        if (sessionRepository.sessionState.value.isAuthenticated) {
-            MainShellRoute
-        } else {
-            SplashRoute
-        }
+    // Track lightweight route state above ProvideAppLocale so switching language recreates fresh
+    // NavControllers cleanly (avoiding ViewModelStore-after-setGraph crashes) while staying on the active screen.
+    var currentRootStage by rememberSaveable {
+        mutableStateOf(
+            if (sessionRepository.sessionState.value.isAuthenticated) {
+                RootStage.MAIN_SHELL
+            } else {
+                RootStage.SPLASH
+            },
+        )
+    }
+    var currentShellDestination by rememberSaveable {
+        mutableStateOf(TopLevelDestination.SCHEDULE)
     }
 
     ProvideAppLocale(language = appLanguage) {
@@ -55,9 +77,11 @@ fun App(
             darkTheme = themeUiState.isDarkTheme,
             layoutDirection = appLanguage.layoutDirection,
         ) {
+            val rootNavController = rememberNavController()
+
             NavHost(
                 navController = rootNavController,
-                startDestination = startDestination,
+                startDestination = currentRootStage.toRoute(),
             ) {
                 composable<SplashRoute> {
                     SplashScreen(
@@ -65,12 +89,13 @@ fun App(
                         onToggleTheme = themeViewModel::toggleTheme,
                         onContinue = {
                             val current = sessionRepository.sessionState.value
-                            val nextDestination: Any = when {
-                                current.isAuthenticated -> MainShellRoute
-                                current.hasCompletedOnboarding -> AuthRoute
-                                else -> OnboardingRoute
+                            val nextStage = when {
+                                current.isAuthenticated -> RootStage.MAIN_SHELL
+                                current.hasCompletedOnboarding -> RootStage.AUTH
+                                else -> RootStage.ONBOARDING
                             }
-                            rootNavController.navigate(nextDestination) {
+                            currentRootStage = nextStage
+                            rootNavController.navigate(nextStage.toRoute()) {
                                 popUpTo<SplashRoute> { inclusive = true }
                                 launchSingleTop = true
                             }
@@ -83,6 +108,7 @@ fun App(
                         isDarkTheme = themeUiState.isDarkTheme,
                         onToggleTheme = themeViewModel::toggleTheme,
                         onCompleted = {
+                            currentRootStage = RootStage.AUTH
                             rootNavController.navigate(AuthRoute) {
                                 popUpTo<OnboardingRoute> { inclusive = true }
                                 launchSingleTop = true
@@ -96,6 +122,8 @@ fun App(
                         isDarkTheme = themeUiState.isDarkTheme,
                         onToggleTheme = themeViewModel::toggleTheme,
                         onAuthenticated = {
+                            currentRootStage = RootStage.MAIN_SHELL
+                            currentShellDestination = TopLevelDestination.SCHEDULE
                             rootNavController.navigate(MainShellRoute) {
                                 popUpTo<AuthRoute> { inclusive = true }
                                 launchSingleTop = true
@@ -109,9 +137,12 @@ fun App(
                         isDarkTheme = themeUiState.isDarkTheme,
                         onToggleTheme = themeViewModel::toggleTheme,
                         teacherBadgeText = sessionState.teacherProfile?.badgeLabel,
-                        navController = shellNavController,
+                        initialDestination = currentShellDestination,
+                        onDestinationChanged = { dest -> currentShellDestination = dest },
                         onSignOut = {
                             sessionRepository.signOut()
+                            currentRootStage = RootStage.AUTH
+                            currentShellDestination = TopLevelDestination.SCHEDULE
                             rootNavController.navigate(AuthRoute) {
                                 popUpTo<MainShellRoute> { inclusive = true }
                                 launchSingleTop = true

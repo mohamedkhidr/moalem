@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -133,6 +134,8 @@ fun MoallemShell(
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
     teacherBadgeText: String? = null,
+    initialDestination: TopLevelDestination = TopLevelDestination.SCHEDULE,
+    onDestinationChanged: (TopLevelDestination) -> Unit = {},
     onSignOut: (() -> Unit)? = null,
     navController: NavHostController = rememberNavController(),
     scheduleRepository: ScheduleRepository = koinInject(),
@@ -154,15 +157,22 @@ fun MoallemShell(
     var activeClassDetailId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val activeDestination = when {
-        currentDestination?.hasRoute<GroupsRoute>() == true ||
-            currentDestination?.hasRoute<GroupDetailsRoute>() == true ||
-            currentDestination?.hasRoute<GroupFormRoute>() == true -> TopLevelDestination.GROUPS
-        currentDestination?.hasRoute<StudentsRoute>() == true ||
-            currentDestination?.hasRoute<AddStudentRoute>() == true -> TopLevelDestination.STUDENTS
-        currentDestination?.hasRoute<PaymentsRoute>() == true -> TopLevelDestination.PAYMENTS
-        currentDestination?.hasRoute<StatisticsRoute>() == true -> TopLevelDestination.STATISTICS
-        currentDestination?.hasRoute<SettingsRoute>() == true -> TopLevelDestination.SETTINGS
+        currentDestination == null -> initialDestination
+        currentDestination.hasRoute<GroupsRoute>() ||
+            currentDestination.hasRoute<GroupDetailsRoute>() ||
+            currentDestination.hasRoute<GroupFormRoute>() -> TopLevelDestination.GROUPS
+        currentDestination.hasRoute<StudentsRoute>() ||
+            currentDestination.hasRoute<AddStudentRoute>() -> TopLevelDestination.STUDENTS
+        currentDestination.hasRoute<PaymentsRoute>() -> TopLevelDestination.PAYMENTS
+        currentDestination.hasRoute<StatisticsRoute>() -> TopLevelDestination.STATISTICS
+        currentDestination.hasRoute<SettingsRoute>() -> TopLevelDestination.SETTINGS
         else -> TopLevelDestination.SCHEDULE
+    }
+
+    LaunchedEffect(currentDestination, activeDestination) {
+        if (currentDestination != null) {
+            onDestinationChanged(activeDestination)
+        }
     }
 
     fun navigateTo(destination: TopLevelDestination) {
@@ -229,7 +239,7 @@ fun MoallemShell(
             ) {
                 NavHost(
                     navController = navController,
-                    startDestination = ScheduleRoute,
+                    startDestination = initialDestination.route,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     composable<ScheduleRoute> {
