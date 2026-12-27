@@ -46,9 +46,16 @@ import com.moalim.app.domain.model.StudentRecord
 import com.moalim.app.ui.components.MoallemDropdown
 import com.moalim.app.ui.components.StitchGradePill
 import com.moalim.app.ui.components.StitchStatusPill
-import com.moalim.app.ui.components.shortArabicLabel
+import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.students.paymentBadgeColors
 import com.moalim.app.ui.theme.MoallemTheme
+import moalim.composeapp.generated.resources.Res
+import moalim.composeapp.generated.resources.payments_collected
+import moalim.composeapp.generated.resources.payments_overdue
+import moalim.composeapp.generated.resources.payments_pending
+import moalim.composeapp.generated.resources.payments_subtitle
+import moalim.composeapp.generated.resources.payments_title
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -90,12 +97,12 @@ fun PaymentsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "المالية والاشتراكات",
+                        text = stringResource(Res.string.payments_title),
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "متابعة تحصيل شهر ${uiState.selectedMonth} والمدفوعات المتأخرة",
+                        text = stringResource(Res.string.payments_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -118,9 +125,9 @@ fun PaymentsScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 StitchPaymentKpiCard(
-                    title = "تحصيل الشهر (المحصّل)",
+                    title = stringResource(Res.string.payments_collected),
                     amountText = "${uiState.summary.collectedEgp} ج.م",
-                    badgeText = "${uiState.summary.collectionPercent}% محصّل",
+                    badgeText = "${uiState.summary.collectionPercent}%",
                     badgeContainer = MoallemTheme.colors.successContainer,
                     badgeContent = MoallemTheme.colors.onSuccessContainer,
                     icon = Icons.Outlined.AccountBalanceWallet,
@@ -131,9 +138,9 @@ fun PaymentsScreen(
                     modifier = Modifier.weight(1f),
                 )
                 StitchPaymentKpiCard(
-                    title = "المعلق",
+                    title = stringResource(Res.string.payments_pending),
                     amountText = "${uiState.summary.pendingEgp} ج.م",
-                    badgeText = "${uiState.summary.pendingCount} طالب",
+                    badgeText = "${uiState.summary.pendingCount}",
                     badgeContainer = MaterialTheme.colorScheme.primaryContainer,
                     badgeContent = MaterialTheme.colorScheme.onPrimaryContainer,
                     icon = Icons.Outlined.Today,
@@ -144,7 +151,7 @@ fun PaymentsScreen(
                     modifier = Modifier.weight(1f),
                 )
                 StitchPaymentKpiCard(
-                    title = "متأخرين عن الدفع",
+                    title = stringResource(Res.string.payments_overdue),
                     amountText = "${uiState.summary.overdueEgp} ج.م",
                     badgeText = "${uiState.summary.overdueCount} طالب",
                     badgeContainer = MaterialTheme.colorScheme.errorContainer,
@@ -200,7 +207,7 @@ fun PaymentsScreen(
                     )
                     SecondaryGrade.entries.forEach { grade ->
                         PaymentFilterChip(
-                            label = grade.shortArabicLabel(),
+                            label = grade.localizedShortLabel(),
                             selected = uiState.selectedGrade == grade,
                             onClick = { viewModel.selectGrade(grade) },
                         )

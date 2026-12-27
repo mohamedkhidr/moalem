@@ -1,8 +1,10 @@
 package com.moalim.app.ui.settings
 
 import androidx.lifecycle.ViewModel
+import com.moalim.app.data.preferences.AppLanguage
 import com.moalim.app.data.preferences.AppThemeMode
 import com.moalim.app.data.preferences.SessionState
+import com.moalim.app.data.repository.LanguageRepository
 import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.ThemeRepository
 import com.moalim.app.data.repository.ThemeUiState
@@ -16,6 +18,7 @@ data class SettingsUiState(
     val teacherSubject: String = SessionRepository.DEFAULT_TEACHER_SUBJECT,
     val teacherIdentifier: String = SessionRepository.DEFAULT_TEACHER_PHONE,
     val isDarkTheme: Boolean = true,
+    val language: AppLanguage = AppLanguage.ARABIC,
     val defaultDurationMinutes: Int = 90,
     val currencyCode: String = "ج.م",
     val classRemindersEnabled: Boolean = true,
@@ -35,17 +38,27 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val themeRepository: ThemeRepository,
     private val sessionRepository: SessionRepository,
+    private val languageRepository: LanguageRepository? = null,
 ) : ViewModel() {
     val themeSource: StateFlow<ThemeUiState> = themeRepository.uiState
     val sessionSource: StateFlow<SessionState> = sessionRepository.sessionState
+    val languageSource: StateFlow<AppLanguage>? = languageRepository?.language
 
     private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     fun refresh() {
         _uiState.update { current ->
-            current.copy(isDarkTheme = themeRepository.uiState.value.isDarkTheme)
+            current.copy(
+                isDarkTheme = themeRepository.uiState.value.isDarkTheme,
+                language = languageRepository?.language?.value ?: current.language,
+            )
         }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        languageRepository?.setLanguage(language)
+        _uiState.update { it.copy(language = language, showSavedBanner = false) }
     }
 
     fun setDarkTheme(enabled: Boolean) {
@@ -125,6 +138,7 @@ class SettingsViewModel(
             teacherSubject = subject,
             teacherIdentifier = identifier,
             isDarkTheme = themeRepository.uiState.value.isDarkTheme,
+            language = languageRepository?.language?.value ?: AppLanguage.ARABIC,
         )
     }
 }

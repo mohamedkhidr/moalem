@@ -45,15 +45,34 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.ui.components.StitchSegmentedTabs
 import com.moalim.app.ui.components.containerColors
-import com.moalim.app.ui.components.shortArabicLabel
+import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.schedule.accentColor
 import com.moalim.app.ui.theme.MoallemTheme
+import moalim.composeapp.generated.resources.Res
+import moalim.composeapp.generated.resources.statistics_attendance_rate
+import moalim.composeapp.generated.resources.statistics_collection_rate
+import moalim.composeapp.generated.resources.statistics_completed_classes
+import moalim.composeapp.generated.resources.statistics_period_month
+import moalim.composeapp.generated.resources.statistics_period_term
+import moalim.composeapp.generated.resources.statistics_period_week
+import moalim.composeapp.generated.resources.statistics_subtitle
+import moalim.composeapp.generated.resources.statistics_title
+import moalim.composeapp.generated.resources.statistics_total_students
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-private enum class StatsPeriod(val arabicLabel: String) {
-    WEEK("هذا الأسبوع"),
-    MONTH("هذا الشهر"),
-    TERM("الفصل الدراسي"),
+private enum class StatsPeriod {
+    WEEK,
+    MONTH,
+    TERM,
+    ;
+
+    @Composable
+    fun localizedLabel(): String = when (this) {
+        WEEK -> stringResource(Res.string.statistics_period_week)
+        MONTH -> stringResource(Res.string.statistics_period_month)
+        TERM -> stringResource(Res.string.statistics_period_term)
+    }
 }
 
 /**
@@ -100,12 +119,12 @@ fun StatisticsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "الإحصائيات والتقارير",
+                        text = stringResource(Res.string.statistics_title),
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "تحليل الحضور والتحصيل والأداء الدراسي • ${selectedPeriod.arabicLabel}",
+                        text = stringResource(Res.string.statistics_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -115,7 +134,7 @@ fun StatisticsScreen(
                     StitchSegmentedTabs(
                         options = StatsPeriod.entries,
                         selected = selectedPeriod,
-                        label = { it.arabicLabel },
+                        label = { it.localizedLabel() },
                         onSelect = { selectedPeriod = it },
                     )
                 }
@@ -125,7 +144,7 @@ fun StatisticsScreen(
                 StitchSegmentedTabs(
                     options = StatsPeriod.entries,
                     selected = selectedPeriod,
-                    label = { it.arabicLabel },
+                    label = { it.localizedLabel() },
                     onSelect = { selectedPeriod = it },
                 )
             }
@@ -137,34 +156,34 @@ fun StatisticsScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     StitchStatKpiCard(
-                        title = "نسبة الحضور العامة",
+                        title = stringResource(Res.string.statistics_attendance_rate),
                         value = "${uiState.overallAttendancePercent}%",
-                        subtitle = "من الحصص المسجّلة",
+                        subtitle = selectedPeriod.localizedLabel(),
                         icon = Icons.Outlined.HowToReg,
                         iconBg = MoallemTheme.colors.successContainer,
                         iconFg = MoallemTheme.colors.onSuccessContainer,
                         modifier = Modifier.weight(1f),
                     )
                     StitchStatKpiCard(
-                        title = "إجمالي التحصيل",
+                        title = stringResource(Res.string.statistics_collection_rate),
                         value = "${uiState.totalCollectedEgp} ج.م",
-                        subtitle = "${uiState.collectionPercent}% محصّل",
+                        subtitle = "${uiState.collectionPercent}%",
                         icon = Icons.Outlined.AccountBalanceWallet,
                         iconBg = MaterialTheme.colorScheme.primaryContainer,
                         iconFg = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f),
                     )
                     StitchStatKpiCard(
-                        title = "الحصص التي تمت",
+                        title = stringResource(Res.string.statistics_completed_classes),
                         value = "${uiState.classOutcome.completedCount}",
-                        subtitle = "من أصل ${uiState.classOutcome.totalCount} حصة",
+                        subtitle = "${uiState.classOutcome.completedCount}/${uiState.classOutcome.totalCount}",
                         icon = Icons.Outlined.EventAvailable,
                         iconBg = MoallemTheme.colors.gradeThreeContainer,
                         iconFg = MoallemTheme.colors.onGradeThreeContainer,
                         modifier = Modifier.weight(1f),
                     )
                     StitchStatKpiCard(
-                        title = "إجمالي الطلاب",
+                        title = stringResource(Res.string.statistics_total_students),
                         value = "${uiState.totalStudents}",
                         subtitle = "على ${uiState.activeGroupsCount} مجموعات",
                         icon = Icons.Outlined.Groups,
@@ -449,7 +468,7 @@ private fun GradeDistributionDonutCard(
                                             .background(dot),
                                     )
                                     Text(
-                                        text = metric.grade.shortArabicLabel(),
+                                        text = metric.grade.localizedShortLabel(),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = fg,
                                     )
@@ -775,7 +794,7 @@ private fun RevenueByGroupCard(
                                 )
                             }
                             Text(
-                                text = "${item.grade.shortArabicLabel()} • ${item.studentCount} طالب",
+                                text = "${item.grade.localizedShortLabel()} • ${item.studentCount} طالب",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

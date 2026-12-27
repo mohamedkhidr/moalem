@@ -76,6 +76,7 @@ object MoallemTheme {
 @Composable
 fun MoallemTheme(
     darkTheme: Boolean = true,
+    layoutDirection: LayoutDirection = LayoutDirection.Rtl,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (darkTheme) MoallemDarkColorScheme else MoallemLightColorScheme
@@ -83,7 +84,7 @@ fun MoallemTheme(
     val typography = rememberMoallemTypography()
 
     CompositionLocalProvider(
-        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalLayoutDirection provides layoutDirection,
         LocalMoallemColors provides extendedColors,
     ) {
         MaterialTheme(

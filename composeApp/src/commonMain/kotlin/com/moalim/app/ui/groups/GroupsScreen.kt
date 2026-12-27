@@ -39,8 +39,15 @@ import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudyGroup
 import com.moalim.app.ui.components.StitchGradePill
 import com.moalim.app.ui.components.StitchNumericBadge
-import com.moalim.app.ui.components.shortArabicLabel
+import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.theme.MoallemTheme
+import moalim.composeapp.generated.resources.Res
+import moalim.composeapp.generated.resources.action_all
+import moalim.composeapp.generated.resources.groups_add_button
+import moalim.composeapp.generated.resources.groups_empty
+import moalim.composeapp.generated.resources.groups_subtitle
+import moalim.composeapp.generated.resources.groups_title
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -88,12 +95,12 @@ fun GroupsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "إدارة المجموعات",
+                        text = stringResource(Res.string.groups_title),
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "${uiState.totalGroupCount} مجموعات نشطة • معروض ${uiState.groups.size} عبر الصفوف الثانوية",
+                        text = stringResource(Res.string.groups_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -110,7 +117,7 @@ fun GroupsScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("مجموعة جديدة", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.groups_add_button), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -128,13 +135,13 @@ fun GroupsScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     GroupGradeTab(
-                        label = "الكل (${uiState.totalGroupCount})",
+                        label = "${stringResource(Res.string.action_all)} (${uiState.totalGroupCount})",
                         selected = uiState.selectedGrade == null,
                         onClick = { viewModel.selectGrade(null) },
                     )
                     SecondaryGrade.entries.forEach { grade ->
                         GroupGradeTab(
-                            label = grade.shortArabicLabel(),
+                            label = grade.localizedShortLabel(),
                             selected = uiState.selectedGrade == grade,
                             onClick = { viewModel.selectGrade(grade) },
                         )
@@ -150,7 +157,7 @@ fun GroupsScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "لا توجد مجموعات مطابقة للصف المختار.",
+                        text = stringResource(Res.string.groups_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(24.dp),

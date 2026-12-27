@@ -1,6 +1,8 @@
 package com.moalim.app
 
+import com.moalim.app.data.preferences.AppLanguage
 import com.moalim.app.data.preferences.AppThemeMode
+import com.moalim.app.data.preferences.LanguagePreferences
 import com.moalim.app.data.preferences.SessionPreferences
 import com.moalim.app.data.preferences.SessionState
 import com.moalim.app.data.preferences.TeacherProfile
@@ -8,6 +10,7 @@ import com.moalim.app.data.preferences.ThemePreferences
 import com.moalim.app.data.repository.InMemoryGroupsRepository
 import com.moalim.app.data.repository.InMemoryScheduleRepository
 import com.moalim.app.data.repository.InMemoryStudentsRepository
+import com.moalim.app.data.repository.LanguageRepository
 import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.ThemeRepository
 import com.moalim.app.domain.model.PaymentStatus
@@ -33,6 +36,15 @@ class StatisticsAndSettingsTest {
         override fun getThemeMode(): AppThemeMode = storedMode
         override fun setThemeMode(mode: AppThemeMode) {
             storedMode = mode
+        }
+    }
+
+    private class FakeLanguagePreferences(
+        var storedLanguage: AppLanguage = AppLanguage.ARABIC,
+    ) : LanguagePreferences {
+        override fun getLanguage(): AppLanguage = storedLanguage
+        override fun setLanguage(language: AppLanguage) {
+            storedLanguage = language
         }
     }
 
@@ -99,11 +111,19 @@ class StatisticsAndSettingsTest {
             ),
         )
         val themeRepo = ThemeRepository(themePrefs)
+        val langPrefs = FakeLanguagePreferences(AppLanguage.ARABIC)
+        val langRepo = LanguageRepository(langPrefs)
         val sessionRepo = SessionRepository(sessionPrefs)
-        val vm = SettingsViewModel(themeRepo, sessionRepo)
+        val vm = SettingsViewModel(themeRepo, sessionRepo, langRepo)
 
         assertTrue(vm.uiState.value.isDarkTheme)
+        assertEquals(AppLanguage.ARABIC, vm.uiState.value.language)
         assertEquals("أ. كريم المنصور • رياضيات", vm.uiState.value.teacherBadge)
+
+        vm.setLanguage(AppLanguage.ENGLISH)
+        assertEquals(AppLanguage.ENGLISH, vm.uiState.value.language)
+        assertEquals(AppLanguage.ENGLISH, langPrefs.storedLanguage)
+        assertEquals(AppLanguage.ENGLISH, langRepo.language.value)
 
         vm.setDarkTheme(false)
         assertFalse(vm.uiState.value.isDarkTheme)

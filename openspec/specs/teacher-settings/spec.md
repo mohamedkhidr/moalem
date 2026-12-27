@@ -21,3 +21,11 @@ The Settings screen SHALL provide editable teacher profile fields (`الاسم`,
 - **GIVEN** the teacher is viewing Settings
 - **WHEN** the teacher edits their profile, chooses default session duration or currency, toggles reminders/alerts, and clicks Save Changes
 - **THEN** the updated teacher identity persists in session state, updates the shell badge immediately, and displays a confirmation banner alongside the Sign Out action
+
+### Requirement: Persisted in-app language preference
+The Settings screen SHALL provide a Language preference selector (`العربية` default RTL / `English` LTR) persisted under `moallem_language` that updates the active locale and layout direction immediately without losing the current screen.
+
+#### Scenario: Switching language between Arabic and English
+- **GIVEN** the application is running in Arabic (RTL)
+- **WHEN** the teacher selects English inside Settings
+- **THEN** `"en"` is persisted under `moallem_language`, Compose Multiplatform string resources re-resolve in English, and the root layout direction switches to LTR immediately

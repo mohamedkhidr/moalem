@@ -6,6 +6,7 @@ import com.moalim.app.data.repository.GroupsRepository
 import com.moalim.app.data.repository.InMemoryGroupsRepository
 import com.moalim.app.data.repository.InMemoryScheduleRepository
 import com.moalim.app.data.repository.InMemoryStudentsRepository
+import com.moalim.app.data.repository.LanguageRepository
 import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.StudentsRepository
@@ -45,6 +46,7 @@ val sharedModule: Module = module {
     single { createHttpClient() }
     single<DateProvider> { SystemDateProvider }
     singleOf(::ThemeRepository)
+    singleOf(::LanguageRepository)
     singleOf(::SessionRepository)
     singleOf(::InMemoryScheduleRepository) bind ScheduleRepository::class
     singleOf(::InMemoryGroupsRepository) bind GroupsRepository::class
@@ -59,7 +61,7 @@ val sharedModule: Module = module {
     viewModelOf(::AddStudentViewModel)
     viewModelOf(::PaymentsViewModel)
     viewModelOf(::StatisticsViewModel)
-    viewModelOf(::SettingsViewModel)
+    viewModel { SettingsViewModel(get(), get(), get()) }
     viewModel { (classId: String) -> ClassDetailViewModel(classId, get(), get()) }
     viewModel { (classId: String) -> AttendanceViewModel(classId, get()) }
     viewModel { (groupId: String) -> GroupDetailsViewModel(groupId, get(), get()) }

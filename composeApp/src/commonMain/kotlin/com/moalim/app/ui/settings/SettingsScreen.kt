@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.data.preferences.AppLanguage
 import com.moalim.app.ui.components.MoallemDropdown
 import com.moalim.app.ui.components.StitchStatusPill
 import com.moalim.app.ui.theme.MoallemPalette
@@ -67,6 +69,11 @@ import moalim.composeapp.generated.resources.settings_duration_120
 import moalim.composeapp.generated.resources.settings_duration_60
 import moalim.composeapp.generated.resources.settings_duration_90
 import moalim.composeapp.generated.resources.settings_heading
+import moalim.composeapp.generated.resources.settings_language_ar_desc
+import moalim.composeapp.generated.resources.settings_language_ar_title
+import moalim.composeapp.generated.resources.settings_language_en_desc
+import moalim.composeapp.generated.resources.settings_language_en_title
+import moalim.composeapp.generated.resources.settings_language_title
 import moalim.composeapp.generated.resources.settings_notifications_title
 import moalim.composeapp.generated.resources.settings_overdue_desc
 import moalim.composeapp.generated.resources.settings_overdue_title
@@ -321,6 +328,98 @@ fun SettingsScreen(
                             previewIconTint = MoallemPalette.LightPrimary,
                             selected = !uiState.isDarkTheme,
                             onClick = { viewModel.setDarkTheme(false) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            // Section 1B: Language & Layout Direction Picker (العربية RTL vs English LTR)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MoallemTheme.colors.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Language,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.settings_language_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        StitchStatusPill(
+                            label = uiState.language.nativeLabel,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    if (isDesktop) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            ThemeModeCard(
+                                title = stringResource(Res.string.settings_language_ar_title),
+                                subtitle = stringResource(Res.string.settings_language_ar_desc),
+                                icon = Icons.Outlined.Language,
+                                previewBg = MaterialTheme.colorScheme.primaryContainer,
+                                previewIconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selected = uiState.language == AppLanguage.ARABIC,
+                                onClick = { viewModel.setLanguage(AppLanguage.ARABIC) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ThemeModeCard(
+                                title = stringResource(Res.string.settings_language_en_title),
+                                subtitle = stringResource(Res.string.settings_language_en_desc),
+                                icon = Icons.Outlined.Language,
+                                previewBg = MoallemTheme.colors.surfaceContainerLow,
+                                previewIconTint = MaterialTheme.colorScheme.primary,
+                                selected = uiState.language == AppLanguage.ENGLISH,
+                                onClick = { viewModel.setLanguage(AppLanguage.ENGLISH) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        ThemeModeCard(
+                            title = stringResource(Res.string.settings_language_ar_title),
+                            subtitle = stringResource(Res.string.settings_language_ar_desc),
+                            icon = Icons.Outlined.Language,
+                            previewBg = MaterialTheme.colorScheme.primaryContainer,
+                            previewIconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selected = uiState.language == AppLanguage.ARABIC,
+                            onClick = { viewModel.setLanguage(AppLanguage.ARABIC) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        ThemeModeCard(
+                            title = stringResource(Res.string.settings_language_en_title),
+                            subtitle = stringResource(Res.string.settings_language_en_desc),
+                            icon = Icons.Outlined.Language,
+                            previewBg = MoallemTheme.colors.surfaceContainerLow,
+                            previewIconTint = MaterialTheme.colorScheme.primary,
+                            selected = uiState.language == AppLanguage.ENGLISH,
+                            onClick = { viewModel.setLanguage(AppLanguage.ENGLISH) },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

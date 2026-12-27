@@ -457,6 +457,52 @@ private fun DesktopBrowserTabHeader(
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = onToggleTheme,
                     )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (activeDestination == TopLevelDestination.SETTINGS) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MoallemTheme.colors.surfaceContainerLowest
+                        },
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (activeDestination == TopLevelDestination.SETTINGS) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClick = onOpenSettings),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Settings,
+                                contentDescription = stringResource(Res.string.nav_settings),
+                                tint = if (activeDestination == TopLevelDestination.SETTINGS) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(17.dp),
+                            )
+                            Text(
+                                text = stringResource(Res.string.nav_settings),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (activeDestination == TopLevelDestination.SETTINGS) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                maxLines = 1,
+                            )
+                        }
+                    }
                     TeacherBadge(
                         badgeText = teacherBadgeText ?: stringResource(Res.string.teacher_badge),
                         isSelected = activeDestination == TopLevelDestination.SETTINGS,

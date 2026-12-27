@@ -49,8 +49,15 @@ import com.moalim.app.ui.components.StitchGradePill
 import com.moalim.app.ui.components.StitchNumericBadge
 import com.moalim.app.ui.components.StitchStatusPill
 import com.moalim.app.ui.components.containerColors
-import com.moalim.app.ui.components.shortArabicLabel
+import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.theme.MoallemTheme
+import moalim.composeapp.generated.resources.Res
+import moalim.composeapp.generated.resources.action_all
+import moalim.composeapp.generated.resources.students_add_button
+import moalim.composeapp.generated.resources.students_search_hint
+import moalim.composeapp.generated.resources.students_subtitle
+import moalim.composeapp.generated.resources.students_title
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -93,12 +100,12 @@ fun StudentsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "سجل الطلاب",
+                        text = stringResource(Res.string.students_title),
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "${studentsSource.size} طالب مسجل • $overdueCount متأخر عن السداد",
+                        text = stringResource(Res.string.students_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -114,7 +121,7 @@ fun StudentsScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text("طالب جديد", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(Res.string.students_add_button), style = MaterialTheme.typography.labelLarge)
                 }
             }
 
@@ -123,7 +130,7 @@ fun StudentsScreen(
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = viewModel::onSearchQueryChange,
-                    placeholder = { Text("ابحث بالاسم، رقم الطالب، رقم ولي الأمر، أو كود QR...") },
+                    placeholder = { Text(stringResource(Res.string.students_search_hint)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -152,7 +159,7 @@ fun StudentsScreen(
                             .clickable { viewModel.selectGrade(null) },
                     ) {
                         Text(
-                            text = "الكل",
+                            text = stringResource(Res.string.action_all),
                             style = MaterialTheme.typography.labelMedium,
                             color = if (allSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -171,7 +178,7 @@ fun StudentsScreen(
                                 .clickable { viewModel.selectGrade(grade) },
                         ) {
                             Text(
-                                text = grade.shortArabicLabel(),
+                                text = grade.localizedShortLabel(),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = fg,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
