@@ -7,6 +7,7 @@ import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.domain.model.QrCheckInResult
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentAttendanceEntry
+import com.moalim.app.domain.model.StudyGroup
 import com.moalim.app.domain.schedule.CalendarCalculator
 import com.moalim.app.domain.schedule.DateProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +52,14 @@ interface ScheduleRepository {
         endTimeLabel: String,
         topicNote: String? = null,
     ): ClassSession?
+
+    fun createExceptionalClass(
+        group: StudyGroup,
+        date: LocalDate,
+        startTimeLabel: String,
+        endTimeLabel: String,
+        topicNote: String? = null,
+    ): ClassSession
 }
 
 class InMemoryScheduleRepository(
@@ -65,6 +74,7 @@ class InMemoryScheduleRepository(
         _attendanceByClass.asStateFlow()
 
     private var makeupSequence: Int = 1
+    private var exceptionalSequence: Int = 1
 
     override fun getSessionById(id: String): ClassSession? =
         _sessions.value.firstOrNull { it.id == id }
@@ -220,6 +230,43 @@ class InMemoryScheduleRepository(
         }
 
         return makeupSession
+    }
+
+    override fun createExceptionalClass(
+        group: StudyGroup,
+        date: LocalDate,
+        startTimeLabel: String,
+        endTimeLabel: String,
+        topicNote: String?,
+    ): ClassSession {
+        val newId = "cls-exceptional-${exceptionalSequence++}"
+        val session = ClassSession(
+            id = newId,
+            groupId = group.id,
+            groupName = group.displayName,
+            grade = group.grade,
+            date = date,
+            startTimeLabel = startTimeLabel.trim(),
+            endTimeLabel = endTimeLabel.trim(),
+            studentCount = maxOf(group.enrolledStudentCount, BASE_STUDENTS.size),
+            status = ClassSessionStatus.UPCOMING,
+            type = ClassSessionType.EXCEPTIONAL,
+            topicNote = topicNote?.trim()?.ifEmpty { null },
+        )
+
+        val roster = BASE_STUDENTS.map { (id, name, qr) ->
+            StudentAttendanceEntry(
+                studentId = id,
+                studentName = name,
+                qrCode = qr,
+                status = AttendanceStatus.ABSENT,
+            )
+        }
+        _attendanceByClass.update { it + (newId to roster) }
+        _sessions.update { list ->
+            (list + session).sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+        }
+        return session
     }
 
     private fun updateSession(classId: String, transform: (ClassSession) -> ClassSession) {

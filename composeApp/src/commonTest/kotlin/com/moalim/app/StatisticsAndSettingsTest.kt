@@ -1,0 +1,120 @@
+package com.moalim.app
+
+import com.moalim.app.data.preferences.AppThemeMode
+import com.moalim.app.data.preferences.SessionPreferences
+import com.moalim.app.data.preferences.SessionState
+import com.moalim.app.data.preferences.TeacherProfile
+import com.moalim.app.data.preferences.ThemePreferences
+import com.moalim.app.data.repository.InMemoryGroupsRepository
+import com.moalim.app.data.repository.InMemoryScheduleRepository
+import com.moalim.app.data.repository.InMemoryStudentsRepository
+import com.moalim.app.data.repository.SessionRepository
+import com.moalim.app.data.repository.ThemeRepository
+import com.moalim.app.domain.model.PaymentStatus
+import com.moalim.app.domain.model.SecondaryGrade
+import com.moalim.app.domain.schedule.DateProvider
+import com.moalim.app.ui.settings.SettingsViewModel
+import com.moalim.app.ui.statistics.StatisticsViewModel
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class StatisticsAndSettingsTest {
+
+    private class FakeDateProvider(private val fixedDate: LocalDate) : DateProvider {
+        override fun today(): LocalDate = fixedDate
+    }
+
+    private class FakeThemePreferences(
+        var storedMode: AppThemeMode = AppThemeMode.DARK,
+    ) : ThemePreferences {
+        override fun getThemeMode(): AppThemeMode = storedMode
+        override fun setThemeMode(mode: AppThemeMode) {
+            storedMode = mode
+        }
+    }
+
+    private class FakeSessionPreferences(
+        var state: SessionState = SessionState(),
+    ) : SessionPreferences {
+        override fun loadSession(): SessionState = state
+        override fun setOnboardingCompleted(completed: Boolean) {
+            state = state.copy(hasCompletedOnboarding = completed)
+        }
+
+        override fun saveAuthenticatedSession(profile: TeacherProfile) {
+            state = SessionState(
+                hasCompletedOnboarding = true,
+                isAuthenticated = true,
+                teacherProfile = profile,
+            )
+        }
+
+        override fun clearAuthenticatedSession() {
+            state = state.copy(isAuthenticated = false)
+        }
+    }
+
+    @Test
+    fun statisticsReflectLivePaymentsAndClassOutcomes() {
+        // 2026-12-30 is Wednesday (todayIndex = 4), so both Sunday missed and Tuesday cancelled sessions exist.
+        val scheduleRepo = InMemoryScheduleRepository(FakeDateProvider(LocalDate(2026, 12, 30)))
+        val groupsRepo = InMemoryGroupsRepository()
+        val studentsRepo = InMemoryStudentsRepository()
+
+        val vm = StatisticsViewModel(scheduleRepo, groupsRepo, studentsRepo)
+        val initial = vm.uiState.value
+
+        assertEquals(3, initial.gradeAnalytics.size)
+        assertTrue(initial.overallAttendancePercent in 1..100)
+        assertTrue(initial.classOutcome.completedCount >= 1)
+        assertTrue(initial.classOutcome.missedOrCancelledCount >= 2)
+        assertEquals(studentsRepo.students.value.size, initial.totalStudents)
+
+        val overdueStudent = studentsRepo.students.value.first { it.paymentStatus == PaymentStatus.OVERDUE }
+        studentsRepo.markStudentPaid(overdueStudent.id, "إيصال #901 • 27 ديسمبر 2026")
+        vm.refresh()
+
+        val updated = vm.uiState.value
+        assertEquals(initial.totalCollectedEgp + overdueStudent.monthlyFeeEgp, updated.totalCollectedEgp)
+        val gradeBefore = initial.gradeAnalytics.first { it.grade == overdueStudent.grade }
+        val gradeAfter = updated.gradeAnalytics.first { it.grade == overdueStudent.grade }
+        assertEquals(gradeBefore.collectedEgp + overdueStudent.monthlyFeeEgp, gradeAfter.collectedEgp)
+    }
+
+    @Test
+    fun settingsPersistsThemeModeAndUpdatesPreferences() {
+        val themePrefs = FakeThemePreferences(AppThemeMode.DARK)
+        val sessionPrefs = FakeSessionPreferences(
+            SessionState(
+                hasCompletedOnboarding = true,
+                isAuthenticated = true,
+                teacherProfile = TeacherProfile(
+                    fullName = "أ. كريم المنصور",
+                    subject = "رياضيات",
+                    identifier = "karim@moallem.edu",
+                ),
+            ),
+        )
+        val themeRepo = ThemeRepository(themePrefs)
+        val sessionRepo = SessionRepository(sessionPrefs)
+        val vm = SettingsViewModel(themeRepo, sessionRepo)
+
+        assertTrue(vm.uiState.value.isDarkTheme)
+        assertEquals("أ. كريم المنصور • رياضيات", vm.uiState.value.teacherBadge)
+
+        vm.setDarkTheme(false)
+        assertFalse(vm.uiState.value.isDarkTheme)
+        assertEquals(AppThemeMode.LIGHT, themePrefs.storedMode)
+
+        vm.setClassRemindersEnabled(false)
+        vm.setOverdueAlertsEnabled(false)
+        vm.setQrAudioFeedbackEnabled(false)
+
+        assertFalse(vm.uiState.value.classRemindersEnabled)
+        assertFalse(vm.uiState.value.overdueAlertsEnabled)
+        assertFalse(vm.uiState.value.qrAudioFeedbackEnabled)
+    }
+}

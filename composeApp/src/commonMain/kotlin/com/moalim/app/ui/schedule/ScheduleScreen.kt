@@ -22,8 +22,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +54,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun ScheduleScreen(
     onClassClick: (classId: String) -> Unit,
+    onAddExceptionalClass: (() -> Unit)? = null,
     viewModel: ScheduleViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -130,6 +133,7 @@ fun ScheduleScreen(
                         uiState = uiState,
                         onClassClick = onClassClick,
                         onClearFilters = viewModel::clearFilters,
+                        onAddExceptionalClass = onAddExceptionalClass,
                         scrollable = true,
                         modifier = Modifier
                             .fillMaxSize()
@@ -166,6 +170,7 @@ fun ScheduleScreen(
                     uiState = uiState,
                     onClassClick = onClassClick,
                     onClearFilters = viewModel::clearFilters,
+                    onAddExceptionalClass = onAddExceptionalClass,
                     scrollable = false,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -405,6 +410,7 @@ private fun SelectedDayClassListSection(
     uiState: ScheduleUiState,
     onClassClick: (classId: String) -> Unit,
     onClearFilters: () -> Unit,
+    onAddExceptionalClass: (() -> Unit)?,
     scrollable: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -442,6 +448,22 @@ private fun SelectedDayClassListSection(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                 )
+            }
+        }
+
+        if (onAddExceptionalClass != null) {
+            Button(
+                onClick = onAddExceptionalClass,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Text("إضافة حصة استثنائية", style = MaterialTheme.typography.labelLarge)
             }
         }
 

@@ -59,6 +59,8 @@ import androidx.navigation.toRoute
 import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
+import com.moalim.app.navigation.AddExceptionalClassRoute
+import com.moalim.app.navigation.AddStudentRoute
 import com.moalim.app.navigation.AttendanceRoute
 import com.moalim.app.navigation.ClassDetailRoute
 import com.moalim.app.navigation.GroupDetailsRoute
@@ -79,11 +81,13 @@ import com.moalim.app.ui.groups.GroupDetailsViewModel
 import com.moalim.app.ui.groups.GroupFormScreen
 import com.moalim.app.ui.groups.GroupFormViewModel
 import com.moalim.app.ui.groups.GroupsScreen
+import com.moalim.app.ui.payments.PaymentsScreen
+import com.moalim.app.ui.schedule.AddExceptionalClassScreen
 import com.moalim.app.ui.schedule.ScheduleScreen
-import com.moalim.app.ui.screens.PaymentsPlaceholderScreen
-import com.moalim.app.ui.screens.SettingsPlaceholderScreen
-import com.moalim.app.ui.screens.StatisticsPlaceholderScreen
-import com.moalim.app.ui.screens.StudentsPlaceholderScreen
+import com.moalim.app.ui.settings.SettingsScreen
+import com.moalim.app.ui.statistics.StatisticsScreen
+import com.moalim.app.ui.students.AddStudentScreen
+import com.moalim.app.ui.students.StudentsScreen
 import com.moalim.app.ui.theme.MoallemTheme
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -119,7 +123,8 @@ fun MoallemShell(
         currentDestination?.hasRoute<GroupsRoute>() == true ||
             currentDestination?.hasRoute<GroupDetailsRoute>() == true ||
             currentDestination?.hasRoute<GroupFormRoute>() == true -> TopLevelDestination.GROUPS
-        currentDestination?.hasRoute<StudentsRoute>() == true -> TopLevelDestination.STUDENTS
+        currentDestination?.hasRoute<StudentsRoute>() == true ||
+            currentDestination?.hasRoute<AddStudentRoute>() == true -> TopLevelDestination.STUDENTS
         currentDestination?.hasRoute<PaymentsRoute>() == true -> TopLevelDestination.PAYMENTS
         currentDestination?.hasRoute<StatisticsRoute>() == true -> TopLevelDestination.STATISTICS
         currentDestination?.hasRoute<SettingsRoute>() == true -> TopLevelDestination.SETTINGS
@@ -197,6 +202,15 @@ fun MoallemShell(
                             onClassClick = { classId ->
                                 navController.navigate(ClassDetailRoute(classId))
                             },
+                            onAddExceptionalClass = {
+                                navController.navigate(AddExceptionalClassRoute)
+                            },
+                        )
+                    }
+                    composable<AddExceptionalClassRoute> {
+                        AddExceptionalClassScreen(
+                            onBack = { navController.popBackStack() },
+                            onCreated = { navController.popBackStack() },
                         )
                     }
                     composable<ClassDetailRoute> { backStackEntry ->
@@ -268,19 +282,26 @@ fun MoallemShell(
                         )
                     }
                     composable<StudentsRoute> {
-                        StudentsPlaceholderScreen()
+                        StudentsScreen(
+                            onAddStudent = {
+                                navController.navigate(AddStudentRoute)
+                            },
+                        )
+                    }
+                    composable<AddStudentRoute> {
+                        AddStudentScreen(
+                            onBack = { navController.popBackStack() },
+                            onSaved = { navController.popBackStack() },
+                        )
                     }
                     composable<PaymentsRoute> {
-                        PaymentsPlaceholderScreen()
+                        PaymentsScreen()
                     }
                     composable<StatisticsRoute> {
-                        StatisticsPlaceholderScreen()
+                        StatisticsScreen()
                     }
                     composable<SettingsRoute> {
-                        SettingsPlaceholderScreen(
-                            isDarkTheme = isDarkTheme,
-                            onToggleTheme = onToggleTheme,
-                            teacherBadgeText = teacherBadgeText,
+                        SettingsScreen(
                             onSignOut = onSignOut,
                         )
                     }

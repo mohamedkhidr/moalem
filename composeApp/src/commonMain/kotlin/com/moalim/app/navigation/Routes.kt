@@ -54,6 +54,12 @@ data class GroupFormRoute(
     val groupId: String? = null,
 )
 
+@Serializable
+data object AddStudentRoute
+
+@Serializable
+data object AddExceptionalClassRoute
+
 enum class TopLevelDestination(
     val route: Any,
     val desktopLabel: String,

@@ -5,8 +5,10 @@ import com.moalim.app.data.network.createHttpClient
 import com.moalim.app.data.repository.GroupsRepository
 import com.moalim.app.data.repository.InMemoryGroupsRepository
 import com.moalim.app.data.repository.InMemoryScheduleRepository
+import com.moalim.app.data.repository.InMemoryStudentsRepository
 import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.data.repository.SessionRepository
+import com.moalim.app.data.repository.StudentsRepository
 import com.moalim.app.data.repository.ThemeRepository
 import com.moalim.app.domain.schedule.DateProvider
 import com.moalim.app.domain.schedule.SystemDateProvider
@@ -18,7 +20,13 @@ import com.moalim.app.ui.groups.GroupDetailsViewModel
 import com.moalim.app.ui.groups.GroupFormViewModel
 import com.moalim.app.ui.groups.GroupsViewModel
 import com.moalim.app.ui.onboarding.OnboardingViewModel
+import com.moalim.app.ui.payments.PaymentsViewModel
+import com.moalim.app.ui.schedule.AddExceptionalClassViewModel
 import com.moalim.app.ui.schedule.ScheduleViewModel
+import com.moalim.app.ui.settings.SettingsViewModel
+import com.moalim.app.ui.statistics.StatisticsViewModel
+import com.moalim.app.ui.students.AddStudentViewModel
+import com.moalim.app.ui.students.StudentsViewModel
 import com.moalim.app.ui.theme.ThemeViewModel
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
@@ -40,11 +48,18 @@ val sharedModule: Module = module {
     singleOf(::SessionRepository)
     singleOf(::InMemoryScheduleRepository) bind ScheduleRepository::class
     singleOf(::InMemoryGroupsRepository) bind GroupsRepository::class
+    singleOf(::InMemoryStudentsRepository) bind StudentsRepository::class
     viewModelOf(::ThemeViewModel)
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::AuthViewModel)
     viewModelOf(::ScheduleViewModel)
+    viewModelOf(::AddExceptionalClassViewModel)
     viewModelOf(::GroupsViewModel)
+    viewModelOf(::StudentsViewModel)
+    viewModelOf(::AddStudentViewModel)
+    viewModelOf(::PaymentsViewModel)
+    viewModelOf(::StatisticsViewModel)
+    viewModelOf(::SettingsViewModel)
     viewModel { (classId: String) -> ClassDetailViewModel(classId, get(), get()) }
     viewModel { (classId: String) -> AttendanceViewModel(classId, get()) }
     viewModel { (groupId: String) -> GroupDetailsViewModel(groupId, get(), get()) }
