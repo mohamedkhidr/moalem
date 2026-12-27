@@ -54,6 +54,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.domain.model.ClassSession
+import com.moalim.app.navigation.ClassDetailRoute
 import com.moalim.app.navigation.GroupsRoute
 import com.moalim.app.navigation.PaymentsRoute
 import com.moalim.app.navigation.ScheduleRoute
@@ -61,13 +65,15 @@ import com.moalim.app.navigation.SettingsRoute
 import com.moalim.app.navigation.StatisticsRoute
 import com.moalim.app.navigation.StudentsRoute
 import com.moalim.app.navigation.TopLevelDestination
+import com.moalim.app.ui.schedule.ClassDetailStubScreen
+import com.moalim.app.ui.schedule.ScheduleScreen
 import com.moalim.app.ui.screens.GroupsPlaceholderScreen
 import com.moalim.app.ui.screens.PaymentsPlaceholderScreen
-import com.moalim.app.ui.screens.SchedulePlaceholderScreen
 import com.moalim.app.ui.screens.SettingsPlaceholderScreen
 import com.moalim.app.ui.screens.StatisticsPlaceholderScreen
 import com.moalim.app.ui.screens.StudentsPlaceholderScreen
 import com.moalim.app.ui.theme.MoallemTheme
+import org.koin.compose.koinInject
 import moalim.composeapp.generated.resources.Res
 import moalim.composeapp.generated.resources.app_name
 import moalim.composeapp.generated.resources.live_class_pill
@@ -88,9 +94,11 @@ fun MoallemShell(
     teacherBadgeText: String? = null,
     onSignOut: (() -> Unit)? = null,
     navController: NavHostController = rememberNavController(),
+    scheduleRepository: ScheduleRepository = koinInject(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val liveSession = scheduleRepository.activeLiveSession()
 
     val activeDestination = when {
         currentDestination?.hasRoute<GroupsRoute>() == true -> TopLevelDestination.GROUPS
@@ -126,6 +134,12 @@ fun MoallemShell(
                         activeDestination = activeDestination,
                         isDarkTheme = isDarkTheme,
                         teacherBadgeText = teacherBadgeText,
+                        liveSession = liveSession,
+                        onOpenLiveClass = { session ->
+                            navController.navigate(ClassDetailRoute(session.id)) {
+                                launchSingleTop = true
+                            }
+                        },
                         onSelectDestination = ::navigateTo,
                         onToggleTheme = onToggleTheme,
                         onOpenSettings = { navigateTo(TopLevelDestination.SETTINGS) },
@@ -162,7 +176,18 @@ fun MoallemShell(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     composable<ScheduleRoute> {
-                        SchedulePlaceholderScreen()
+                        ScheduleScreen(
+                            onClassClick = { classId ->
+                                navController.navigate(ClassDetailRoute(classId))
+                            },
+                        )
+                    }
+                    composable<ClassDetailRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<ClassDetailRoute>()
+                        ClassDetailStubScreen(
+                            session = scheduleRepository.getSessionById(route.classId),
+                            onBack = { navController.popBackStack() },
+                        )
                     }
                     composable<GroupsRoute> {
                         GroupsPlaceholderScreen()
@@ -195,6 +220,8 @@ private fun DesktopTopBar(
     activeDestination: TopLevelDestination,
     isDarkTheme: Boolean,
     teacherBadgeText: String?,
+    liveSession: ClassSession?,
+    onOpenLiveClass: (ClassSession) -> Unit,
     onSelectDestination: (TopLevelDestination) -> Unit,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -236,7 +263,11 @@ private fun DesktopTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    LiveClassPill()
+                    if (liveSession != null) {
+                        LiveClassPill(
+                            onClick = { onOpenLiveClass(liveSession) },
+                        )
+                    }
                     ThemeToggleButton(
                         isDarkTheme = isDarkTheme,
                         onToggleTheme = onToggleTheme,
@@ -446,10 +477,15 @@ private fun DesktopTabItem(
 }
 
 @Composable
-private fun LiveClassPill() {
+private fun LiveClassPill(
+    onClick: () -> Unit,
+) {
     Surface(
         shape = CircleShape,
         color = MoallemTheme.colors.livePillContainer,
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),

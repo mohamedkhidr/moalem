@@ -34,6 +34,11 @@ data object StatisticsRoute
 @Serializable
 data object SettingsRoute
 
+@Serializable
+data class ClassDetailRoute(
+    val classId: String,
+)
+
 enum class TopLevelDestination(
     val route: Any,
     val desktopLabel: String,
