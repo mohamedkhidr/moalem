@@ -85,6 +85,8 @@ fun MoallemShell(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier,
+    teacherBadgeText: String? = null,
+    onSignOut: (() -> Unit)? = null,
     navController: NavHostController = rememberNavController(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -123,6 +125,7 @@ fun MoallemShell(
                     DesktopTopBar(
                         activeDestination = activeDestination,
                         isDarkTheme = isDarkTheme,
+                        teacherBadgeText = teacherBadgeText,
                         onSelectDestination = ::navigateTo,
                         onToggleTheme = onToggleTheme,
                         onOpenSettings = { navigateTo(TopLevelDestination.SETTINGS) },
@@ -177,6 +180,8 @@ fun MoallemShell(
                         SettingsPlaceholderScreen(
                             isDarkTheme = isDarkTheme,
                             onToggleTheme = onToggleTheme,
+                            teacherBadgeText = teacherBadgeText,
+                            onSignOut = onSignOut,
                         )
                     }
                 }
@@ -189,6 +194,7 @@ fun MoallemShell(
 private fun DesktopTopBar(
     activeDestination: TopLevelDestination,
     isDarkTheme: Boolean,
+    teacherBadgeText: String?,
     onSelectDestination: (TopLevelDestination) -> Unit,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -236,6 +242,7 @@ private fun DesktopTopBar(
                         onToggleTheme = onToggleTheme,
                     )
                     TeacherBadge(
+                        badgeText = teacherBadgeText ?: stringResource(Res.string.teacher_badge),
                         isSelected = activeDestination == TopLevelDestination.SETTINGS,
                         onClick = onOpenSettings,
                     )
@@ -483,6 +490,7 @@ private fun ThemeToggleButton(
 
 @Composable
 private fun TeacherBadge(
+    badgeText: String,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -513,7 +521,7 @@ private fun TeacherBadge(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = stringResource(Res.string.teacher_badge),
+                text = badgeText,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

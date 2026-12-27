@@ -27,6 +27,10 @@ private val MoallemDarkColorScheme = darkColorScheme(
     surfaceContainerLow = MoallemPalette.DarkSurfaceContainerLow,
     outline = MoallemPalette.DarkOutline,
     outlineVariant = MoallemPalette.DarkOutlineVariant,
+    error = MoallemPalette.DarkError,
+    onError = MoallemPalette.DarkOnError,
+    errorContainer = MoallemPalette.DarkErrorContainer,
+    onErrorContainer = MoallemPalette.DarkOnErrorContainer,
 )
 
 private val MoallemLightColorScheme = lightColorScheme(
@@ -46,6 +50,10 @@ private val MoallemLightColorScheme = lightColorScheme(
     surfaceContainerLow = MoallemPalette.LightSurfaceContainerLow,
     outline = MoallemPalette.LightOutline,
     outlineVariant = MoallemPalette.LightOutlineVariant,
+    error = MoallemPalette.LightError,
+    onError = MoallemPalette.LightOnError,
+    errorContainer = MoallemPalette.LightErrorContainer,
+    onErrorContainer = MoallemPalette.LightOnErrorContainer,
 )
 
 val LocalMoallemColors = staticCompositionLocalOf { DarkMoallemExtendedColors }

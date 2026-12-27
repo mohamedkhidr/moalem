@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">مُعلّم</string>
+    <string name="app_tagline">منصتك المتكاملة لإدارة الحصص، الحضور بـ QR، والاشتراكات الشهرية</string>
     <string name="nav_schedule_desktop">الجدول والحصص</string>
     <string name="nav_schedule_mobile">الرئيسية</string>
     <string name="nav_groups">المجموعات</string>
@@ -11,4 +12,12 @@
     <string name="live_class_pill">حصة جارية • الآن</string>
     <string name="toggle_theme_light">التبديل للوضع الفاتح</string>
     <string name="toggle_theme_dark">التبديل للوضع الداكن</string>
+    <string name="action_continue">متابعة</string>
+    <string name="action_next">التالي</string>
+    <string name="action_previous">السابق</string>
+    <string name="action_skip">تخطي</string>
+    <string name="action_start_now">ابدأ الآن</string>
+    <string name="auth_login">تسجيل الدخول</string>
+    <string name="auth_register">إنشاء حساب جديد</string>
+    <string name="auth_sign_out">تسجيل الخروج</string>
 </resources>

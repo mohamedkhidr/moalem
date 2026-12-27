@@ -16,6 +16,10 @@ object MoallemPalette {
     val DarkOutlineVariant = Color(0xFF334155)
     val DarkLivePillContainer = Color(0xFF064E3B)
     val DarkLivePillContent = Color(0xFF6EE7B7)
+    val DarkError = Color(0xFFF87171)
+    val DarkOnError = Color(0xFF0B1120)
+    val DarkErrorContainer = Color(0xFF450A0A)
+    val DarkOnErrorContainer = Color(0xFFFECACA)
 
     // Light tokens (toggleable via moallem_theme = "light")
     val LightBackground = Color(0xFFF6F8FB)
@@ -29,6 +33,10 @@ object MoallemPalette {
     val LightOutlineVariant = Color(0xFFE2E8F0)
     val LightLivePillContainer = Color(0xFFDCFCE7)
     val LightLivePillContent = Color(0xFF166534)
+    val LightError = Color(0xFFDC2626)
+    val LightOnError = Color(0xFFFFFFFF)
+    val LightErrorContainer = Color(0xFFFEE2E2)
+    val LightOnErrorContainer = Color(0xFF991B1B)
 
     // Secondary grade accents (shared across both themes)
     val GradeOne = Color(0xFF2563EB)   // الأول الثانوي

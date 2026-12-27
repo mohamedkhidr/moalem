@@ -2,6 +2,20 @@ package com.moalim.app.navigation
 
 import kotlinx.serialization.Serializable
 
+// Root entry flow routes
+@Serializable
+data object SplashRoute
+
+@Serializable
+data object OnboardingRoute
+
+@Serializable
+data object AuthRoute
+
+@Serializable
+data object MainShellRoute
+
+// Main shell top-level routes
 @Serializable
 data object ScheduleRoute
 

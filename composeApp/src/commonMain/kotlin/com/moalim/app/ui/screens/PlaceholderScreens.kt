@@ -16,7 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -122,10 +127,12 @@ fun StatisticsPlaceholderScreen() {
 fun SettingsPlaceholderScreen(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
+    teacherBadgeText: String? = null,
+    onSignOut: (() -> Unit)? = null,
 ) {
     PlaceholderContainer(
         title = "الإعدادات",
-        subtitle = "ملف المعلم وتفضيلات المظهر والتنبيهات.",
+        subtitle = teacherBadgeText ?: "ملف المعلم وتفضيلات المظهر والتنبيهات.",
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -155,6 +162,30 @@ fun SettingsPlaceholderScreen(
                 Switch(
                     checked = isDarkTheme,
                     onCheckedChange = { onToggleTheme() },
+                )
+            }
+        }
+
+        if (onSignOut != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onSignOut,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = "تسجيل الخروج",
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
