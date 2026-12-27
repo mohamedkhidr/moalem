@@ -33,6 +33,7 @@ import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.ui.components.StitchGradePill
 import com.moalim.app.ui.components.StitchNumericBadge
 import com.moalim.app.ui.components.StitchStatusPill
+import com.moalim.app.ui.components.localizedLabel
 import com.moalim.app.ui.theme.MoallemTheme
 
 /**
@@ -79,16 +80,21 @@ fun ClassSessionCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    session.type.arabicLabel?.let { typeLabel ->
+                    StitchStatusPill(
+                        label = session.contentType.localizedLabel(),
+                        containerColor = MoallemTheme.colors.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (session.type != ClassSessionType.REGULAR) {
                         val typeColors = typeBadgeColors(session.type, isDark = MoallemTheme.colors.isDark)
                         StitchStatusPill(
-                            label = typeLabel,
+                            label = session.type.localizedLabel(),
                             containerColor = typeColors.first,
                             contentColor = typeColors.second,
                         )
                     }
                     StitchStatusPill(
-                        label = session.status.arabicLabel,
+                        label = session.status.localizedLabel(),
                         containerColor = statusColors.first,
                         contentColor = statusColors.second,
                         dotColor = if (isLive) MoallemTheme.colors.success else null,

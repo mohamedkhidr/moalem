@@ -7,7 +7,7 @@ Defines the interactive Saturday–Friday RTL weekly and monthly schedule calend
 ## Requirements
 
 ### Requirement: Interactive Saturday-to-Friday RTL calendar
-The schedule dashboard SHALL display an interactive RTL calendar whose columns run from Saturday (`السبت`) through Friday (`الجمعة`), supporting switching between Weekly (`أسبوعي`) and Monthly (`شهري`) views, navigating to previous or next periods, and jumping back to Today (`اليوم`).
+The schedule dashboard SHALL display an interactive RTL calendar whose columns run from Saturday (`السبت`) through Friday (`الجمعة`), defaulting to Monthly (`شهري`) view and supporting switching between Monthly (`شهري`), Weekly (`أسبوعي`), and Daily (`يومي`) views, navigating to previous or next periods, toggling Day-Off dates (`تعيين يوم إجازة`), and jumping back to Today (`اليوم`).
 
 #### Scenario: Viewing the weekly calendar in RTL order
 - **GIVEN** the teacher opens the Weekly Schedule Dashboard
@@ -33,7 +33,7 @@ Selecting any day on the calendar SHALL immediately update the displayed Arabic 
 - **THEN** the class list below the calendar immediately updates its Arabic date header and class cards for the selected day
 
 ### Requirement: Grade and class status filter parity
-The schedule dashboard SHALL provide grade filter chips (`الكل`, `الأول الثانوي`, `الثاني الثانوي`, `الثالث الثانوي`) and class status filter chips (`الكل`, `قادمة`, `مكتملة`, `فائتة / ملغاة`) that combine accurately to filter both the displayed class list and calendar day indicators.
+The schedule dashboard SHALL provide 5-axis filtering across Grade (`الكل`, `الأول الثانوي`, `الثاني الثانوي`, `الثالث الثانوي`), cascading Group (`المجموعة` filtered by selected grade), Class Content (`شرح`, `امتحان`, `مراجعة`), Class Status (`الكل`, `قادمة`, `مكتملة`, `فائتة / ملغاة`), and Class Type (`أساسية`, `استثنائية`, `تعويضية`) that combine accurately to filter both the displayed class list and calendar day indicators.
 
 #### Scenario: Filtering by grade and class status simultaneously
 - **GIVEN** the selected day contains classes across multiple grades and statuses

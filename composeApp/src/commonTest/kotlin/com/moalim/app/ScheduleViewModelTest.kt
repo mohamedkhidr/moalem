@@ -1,6 +1,8 @@
 package com.moalim.app
 
+import com.moalim.app.data.repository.InMemoryGroupsRepository
 import com.moalim.app.data.repository.InMemoryScheduleRepository
+import com.moalim.app.domain.model.ClassContentType
 import com.moalim.app.domain.model.ClassSessionStatus
 import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.domain.model.ClassStatusFilter
@@ -113,5 +115,66 @@ class ScheduleViewModelTest {
         assertEquals(fixedToday, viewModel.uiState.value.selectedDate)
         assertNotNull(repository.getSessionById("cls-today-live"))
         assertNotNull(repository.activeLiveSession())
+    }
+
+    @Test
+    fun fiveAxisFiltersAndCascadingGroupFilterWorkTogether() {
+        val dateProvider = FixedDateProvider(fixedToday)
+        val repository = InMemoryScheduleRepository(dateProvider)
+        val groupsRepository = InMemoryGroupsRepository()
+        val viewModel = ScheduleViewModel(repository, dateProvider, groupsRepository)
+
+        // Default mode matches Stitch Monthly view
+        assertEquals(CalendarViewMode.MONTHLY, viewModel.uiState.value.calendarMode)
+
+        // Content filter narrows today's 3 sessions (EXAM, EXPLANATION, REVIEW) to 1
+        viewModel.selectContentFilter(ClassContentType.EXAM)
+        assertEquals(1, viewModel.uiState.value.selectedDaySessions.size)
+        assertEquals(ClassContentType.EXAM, viewModel.uiState.value.selectedDaySessions.first().contentType)
+
+        // Cascading Grade -> Group filter only exposes groups for selected grade
+        viewModel.clearFilters()
+        viewModel.selectGradeFilter(SecondaryGrade.GRADE_ONE)
+        assertTrue(viewModel.uiState.value.availableGroupsForFilter.all { it.grade == SecondaryGrade.GRADE_ONE })
+
+        val firstGradeGroup = viewModel.uiState.value.availableGroupsForFilter.first()
+        viewModel.selectGroupFilter(firstGradeGroup.id)
+        assertEquals(firstGradeGroup.id, viewModel.uiState.value.selectedGroupId)
+
+        // Switching grade clears incompatible group selection
+        viewModel.selectGradeFilter(SecondaryGrade.GRADE_THREE)
+        assertEquals(null, viewModel.uiState.value.selectedGroupId)
+        assertTrue(viewModel.uiState.value.availableGroupsForFilter.all { it.grade == SecondaryGrade.GRADE_THREE })
+    }
+
+    @Test
+    fun dailyModeDayOffToggleAndCollapsibleDrawerWorkCorrectly() {
+        val dateProvider = FixedDateProvider(fixedToday)
+        val repository = InMemoryScheduleRepository(dateProvider)
+        val viewModel = ScheduleViewModel(repository, dateProvider)
+
+        viewModel.setCalendarMode(CalendarViewMode.DAILY)
+        assertEquals(CalendarViewMode.DAILY, viewModel.uiState.value.calendarMode)
+
+        viewModel.navigateNextPeriod()
+        assertEquals(fixedToday.plus(1, DateTimeUnit.DAY), viewModel.uiState.value.selectedDate)
+
+        // Day off toggle updates state cleanly
+        assertEquals(false, viewModel.uiState.value.isSelectedDayOff)
+        viewModel.toggleSelectedDayOff()
+        assertTrue(viewModel.uiState.value.isSelectedDayOff)
+        viewModel.toggleSelectedDayOff()
+        assertEquals(false, viewModel.uiState.value.isSelectedDayOff)
+
+        // Collapsible drawer and inline session preview
+        viewModel.jumpToToday()
+        val liveId = viewModel.uiState.value.selectedDaySessions.first().id
+        viewModel.openSessionPreview(liveId)
+        assertEquals(liveId, viewModel.uiState.value.previewSession?.id)
+        assertTrue(viewModel.uiState.value.isDrawerOpen)
+
+        viewModel.setDrawerOpen(false)
+        assertEquals(false, viewModel.uiState.value.isDrawerOpen)
+        assertEquals(null, viewModel.uiState.value.previewSession)
     }
 }

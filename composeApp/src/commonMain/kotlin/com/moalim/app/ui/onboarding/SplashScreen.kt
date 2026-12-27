@@ -22,13 +22,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -47,6 +45,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.moalim.app.ui.theme.MoallemTheme
 import kotlinx.coroutines.delay
+import moalim.composeapp.generated.resources.Res
+import moalim.composeapp.generated.resources.app_name
+import moalim.composeapp.generated.resources.app_version_ready
+import moalim.composeapp.generated.resources.ic_direction_arrow
+import moalim.composeapp.generated.resources.ic_moallem_logo
+import moalim.composeapp.generated.resources.theme_dark_short
+import moalim.composeapp.generated.resources.theme_light_short
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 private const val SPLASH_AUTO_REDIRECT_DELAY_MS = 1400L
 
@@ -103,7 +110,7 @@ fun SplashScreen(
                                 .background(MoallemTheme.colors.success),
                         )
                         Text(
-                            text = "الإصدار 2.4 • جاهز للعمل",
+                            text = stringResource(Res.string.app_version_ready),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -133,10 +140,10 @@ fun SplashScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.School,
-                        contentDescription = null,
+                        painter = painterResource(Res.drawable.ic_moallem_logo),
+                        contentDescription = stringResource(Res.string.app_name),
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(42.dp),
+                        modifier = Modifier.size(46.dp),
                     )
                 }
 
@@ -228,7 +235,7 @@ fun SplashScreen(
                                 style = MaterialTheme.typography.labelLarge,
                             )
                             Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                painter = painterResource(Res.drawable.ic_direction_arrow),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -301,7 +308,7 @@ internal fun StitchThemePillButton(
                 modifier = Modifier.size(18.dp),
             )
             Text(
-                text = if (isDarkTheme) "الوضع النهاري" else "الوضع الليلي",
+                text = stringResource(if (isDarkTheme) Res.string.theme_light_short else Res.string.theme_dark_short),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )

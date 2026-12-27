@@ -65,3 +65,19 @@ The design system SHALL provide a reusable dropdown selector control that displa
 - **GIVEN** a dropdown selector displays a current selection and a trailing expand-more indicator on the left side in RTL
 - **WHEN** the user activates the selector and chooses another item from the menu
 - **THEN** the menu closes and the selector displays the newly chosen item
+
+### Requirement: Localized Compose Multiplatform strings and vector drawables
+The application SHALL provide localized string resources (`values/strings.xml`, `values-ar/strings.xml`, `values-en/strings.xml`) and localized/RTL-aware vector drawables (`drawable/`, `drawable-ar/`) through Compose Multiplatform resources.
+
+#### Scenario: Application renders localized resources and custom drawables
+- **GIVEN** the application renders brand emblems, navigation labels, filters, and modal headers
+- **WHEN** the UI composes on Android, iOS, or Desktop
+- **THEN** strings resolve from Compose Multiplatform string resources and vector drawables render cleanly with RTL mirroring where appropriate
+
+### Requirement: Adaptive modal popups and bottom sheets matching Stitch
+Creation forms and review popups defined as overlays in Stitch (Add/Edit Group, Add Student, Add Exceptional Class, Student QR Export, Absent Review, and Mobile Session Quick Detail) SHALL present as centered modal dialogs on wide Desktop viewports (840 dp or greater) and bottom sheets on compact Mobile viewports (less than 840 dp).
+
+#### Scenario: Opening a creation modal on Desktop vs Mobile
+- **GIVEN** the teacher triggers Add Group, Add Student, or Add Exceptional Class
+- **WHEN** the viewport is at least 840 dp wide
+- **THEN** the form opens as a centered modal dialog over a dimmed scrim without replacing the underlying workspace; on viewports narrower than 840 dp it opens as a bottom sheet anchored to the bottom edge

@@ -39,6 +39,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,27 +82,37 @@ import com.moalim.app.ui.attendance.AttendanceViewModel
 import com.moalim.app.ui.classdetail.ClassDetailScreen
 import com.moalim.app.ui.classdetail.ClassDetailViewModel
 import com.moalim.app.ui.components.StitchNumericBadge
-import com.moalim.app.ui.components.shortArabicLabel
+import com.moalim.app.ui.components.localizedDesktopLabel
+import com.moalim.app.ui.components.localizedMobileLabel
+import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.groups.GroupDetailsScreen
 import com.moalim.app.ui.groups.GroupDetailsViewModel
+import com.moalim.app.ui.groups.GroupFormModal
 import com.moalim.app.ui.groups.GroupFormScreen
 import com.moalim.app.ui.groups.GroupFormViewModel
 import com.moalim.app.ui.groups.GroupsScreen
 import com.moalim.app.ui.payments.PaymentsScreen
+import com.moalim.app.ui.schedule.AddExceptionalClassModal
 import com.moalim.app.ui.schedule.AddExceptionalClassScreen
+import com.moalim.app.ui.schedule.AddExceptionalClassViewModel
 import com.moalim.app.ui.schedule.ScheduleScreen
 import com.moalim.app.ui.settings.SettingsScreen
 import com.moalim.app.ui.statistics.StatisticsScreen
+import com.moalim.app.ui.students.AddStudentModal
 import com.moalim.app.ui.students.AddStudentScreen
+import com.moalim.app.ui.students.AddStudentViewModel
 import com.moalim.app.ui.students.StudentsScreen
 import com.moalim.app.ui.theme.MoallemTheme
 import moalim.composeapp.generated.resources.Res
 import moalim.composeapp.generated.resources.app_name
+import moalim.composeapp.generated.resources.ic_moallem_logo
+import moalim.composeapp.generated.resources.live_class_prefix
 import moalim.composeapp.generated.resources.nav_settings
 import moalim.composeapp.generated.resources.nav_statistics
 import moalim.composeapp.generated.resources.teacher_badge
 import moalim.composeapp.generated.resources.toggle_theme_dark
 import moalim.composeapp.generated.resources.toggle_theme_light
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -129,6 +143,13 @@ fun MoallemShell(
     val allStudents by studentsRepository.students.collectAsStateWithLifecycle()
     val liveSession = allSessions.firstOrNull { it.status == ClassSessionStatus.LIVE }
     val overdueCount = allStudents.count { it.paymentStatus == PaymentStatus.OVERDUE }
+
+    // Stitch Modal/Bottom-Sheet Overlay States (Issue #2)
+    var modalSessionCounter by rememberSaveable { mutableIntStateOf(0) }
+    var showAddExceptionalClassModal by rememberSaveable { mutableStateOf(false) }
+    var showAddStudentModal by rememberSaveable { mutableStateOf(false) }
+    var showGroupFormModal by rememberSaveable { mutableStateOf(false) }
+    var editingGroupId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val activeDestination = when {
         currentDestination?.hasRoute<GroupsRoute>() == true ||
@@ -216,8 +237,12 @@ fun MoallemShell(
                             onClassClick = { classId ->
                                 navController.navigate(ClassDetailRoute(classId))
                             },
+                            onStartAttendance = { classId ->
+                                navController.navigate(AttendanceRoute(classId))
+                            },
                             onAddExceptionalClass = {
-                                navController.navigate(AddExceptionalClassRoute)
+                                modalSessionCounter += 1
+                                showAddExceptionalClassModal = true
                             },
                         )
                     }
@@ -262,7 +287,9 @@ fun MoallemShell(
                                 navController.navigate(GroupDetailsRoute(groupId))
                             },
                             onAddGroup = {
-                                navController.navigate(GroupFormRoute(groupId = null))
+                                editingGroupId = null
+                                modalSessionCounter += 1
+                                showGroupFormModal = true
                             },
                         )
                     }
@@ -279,7 +306,9 @@ fun MoallemShell(
                                 navController.navigate(ClassDetailRoute(classId))
                             },
                             onEditGroup = { groupId ->
-                                navController.navigate(GroupFormRoute(groupId = groupId))
+                                editingGroupId = groupId
+                                modalSessionCounter += 1
+                                showGroupFormModal = true
                             },
                         )
                     }
@@ -298,7 +327,8 @@ fun MoallemShell(
                     composable<StudentsRoute> {
                         StudentsScreen(
                             onAddStudent = {
-                                navController.navigate(AddStudentRoute)
+                                modalSessionCounter += 1
+                                showAddStudentModal = true
                             },
                         )
                     }
@@ -319,6 +349,41 @@ fun MoallemShell(
                             onSignOut = onSignOut,
                         )
                     }
+                }
+
+                // Stitch Adaptive Modals / Bottom Sheets over the Active Shell
+                if (showAddExceptionalClassModal) {
+                    val addClassVm: AddExceptionalClassViewModel = koinViewModel(
+                        key = "modal-add-exceptional-$modalSessionCounter",
+                    )
+                    AddExceptionalClassModal(
+                        viewModel = addClassVm,
+                        onDismiss = { showAddExceptionalClassModal = false },
+                        onCreated = { showAddExceptionalClassModal = false },
+                    )
+                }
+
+                if (showGroupFormModal) {
+                    val groupFormVm: GroupFormViewModel = koinViewModel(
+                        key = "modal-group-form-${editingGroupId ?: "new"}-$modalSessionCounter",
+                        parameters = { parametersOf(editingGroupId) },
+                    )
+                    GroupFormModal(
+                        viewModel = groupFormVm,
+                        onDismiss = { showGroupFormModal = false },
+                        onSaved = { showGroupFormModal = false },
+                    )
+                }
+
+                if (showAddStudentModal) {
+                    val addStudentVm: AddStudentViewModel = koinViewModel(
+                        key = "modal-add-student-$modalSessionCounter",
+                    )
+                    AddStudentModal(
+                        viewModel = addStudentVm,
+                        onDismiss = { showAddStudentModal = false },
+                        onSaved = { showAddStudentModal = false },
+                    )
                 }
             }
         }
@@ -363,7 +428,7 @@ private fun DesktopBrowserTabHeader(
                         TopLevelDestination.desktopTabs.forEach { destination ->
                             val selected = destination == activeDestination
                             BrowserTabItem(
-                                label = destination.desktopLabel,
+                                label = destination.localizedDesktopLabel(),
                                 icon = destination.icon(),
                                 selected = selected,
                                 badgeCount = if (destination == TopLevelDestination.PAYMENTS && overdueCount > 0) {
@@ -482,7 +547,7 @@ private fun StitchLiveSessionPill(
                     .background(MoallemTheme.colors.success),
             )
             Text(
-                text = "جارية: ${liveSession.grade.shortArabicLabel()} — ${liveSession.startTimeLabel}",
+                text = "${stringResource(Res.string.live_class_prefix)} ${liveSession.grade.localizedShortLabel()} — ${liveSession.startTimeLabel}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -528,22 +593,15 @@ private fun MobileTopHeader(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.School,
-                            contentDescription = null,
+                            painter = painterResource(Res.drawable.ic_moallem_logo),
+                            contentDescription = stringResource(Res.string.app_name),
                             tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = when (activeDestination) {
-                                TopLevelDestination.SCHEDULE -> "جدول الحصص"
-                                TopLevelDestination.GROUPS -> "المجموعات"
-                                TopLevelDestination.STUDENTS -> "الطلاب"
-                                TopLevelDestination.PAYMENTS -> "المالية"
-                                TopLevelDestination.STATISTICS -> "الإحصائيات"
-                                TopLevelDestination.SETTINGS -> "الإعدادات"
-                            },
+                            text = activeDestination.localizedDesktopLabel(),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -630,19 +688,19 @@ private fun MobileBottomNavigationBar(
                                 ) {
                                     Icon(
                                         imageVector = destination.icon(),
-                                        contentDescription = destination.mobileLabel,
+                                        contentDescription = destination.localizedMobileLabel(),
                                     )
                                 }
                             } else {
                                 Icon(
                                     imageVector = destination.icon(),
-                                    contentDescription = destination.mobileLabel,
+                                    contentDescription = destination.localizedMobileLabel(),
                                 )
                             }
                         },
                         label = {
                             Text(
-                                text = destination.mobileLabel,
+                                text = destination.localizedMobileLabel(),
                                 style = MaterialTheme.typography.labelMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -676,10 +734,10 @@ private fun BrandMark() {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Outlined.School,
-                contentDescription = null,
+                painter = painterResource(Res.drawable.ic_moallem_logo),
+                contentDescription = stringResource(Res.string.app_name),
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
         Text(

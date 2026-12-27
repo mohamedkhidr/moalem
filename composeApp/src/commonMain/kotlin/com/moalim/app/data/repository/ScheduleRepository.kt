@@ -1,6 +1,7 @@
 package com.moalim.app.data.repository
 
 import com.moalim.app.domain.model.AttendanceStatus
+import com.moalim.app.domain.model.ClassContentType
 import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
 import com.moalim.app.domain.model.ClassSessionType
@@ -21,10 +22,12 @@ import kotlinx.datetime.plus
 interface ScheduleRepository {
     val sessions: StateFlow<List<ClassSession>>
     val attendanceByClass: StateFlow<Map<String, List<StudentAttendanceEntry>>>
+    val dayOffDates: StateFlow<Set<LocalDate>>
 
     fun getSessionById(id: String): ClassSession?
     fun activeLiveSession(): ClassSession?
     fun getAttendanceForClass(classId: String): List<StudentAttendanceEntry>
+    fun toggleDayOff(date: LocalDate)
 
     fun startAttendance(classId: String): Boolean
     fun rescheduleClass(
@@ -59,6 +62,7 @@ interface ScheduleRepository {
         startTimeLabel: String,
         endTimeLabel: String,
         topicNote: String? = null,
+        contentType: ClassContentType = ClassContentType.EXPLANATION,
     ): ClassSession
 }
 
@@ -73,8 +77,17 @@ class InMemoryScheduleRepository(
     override val attendanceByClass: StateFlow<Map<String, List<StudentAttendanceEntry>>> =
         _attendanceByClass.asStateFlow()
 
+    private val _dayOffDates = MutableStateFlow<Set<LocalDate>>(emptySet())
+    override val dayOffDates: StateFlow<Set<LocalDate>> = _dayOffDates.asStateFlow()
+
     private var makeupSequence: Int = 1
     private var exceptionalSequence: Int = 1
+
+    override fun toggleDayOff(date: LocalDate) {
+        _dayOffDates.update { current ->
+            if (date in current) current - date else current + date
+        }
+    }
 
     override fun getSessionById(id: String): ClassSession? =
         _sessions.value.firstOrNull { it.id == id }
@@ -238,6 +251,7 @@ class InMemoryScheduleRepository(
         startTimeLabel: String,
         endTimeLabel: String,
         topicNote: String?,
+        contentType: ClassContentType,
     ): ClassSession {
         val newId = "cls-exceptional-${exceptionalSequence++}"
         val session = ClassSession(
@@ -251,6 +265,7 @@ class InMemoryScheduleRepository(
             studentCount = maxOf(group.enrolledStudentCount, BASE_STUDENTS.size),
             status = ClassSessionStatus.UPCOMING,
             type = ClassSessionType.EXCEPTIONAL,
+            contentType = contentType,
             topicNote = topicNote?.trim()?.ifEmpty { null },
         )
 
@@ -340,7 +355,8 @@ class InMemoryScheduleRepository(
                 endTimeLabel = "03:30 م",
                 studentCount = BASE_STUDENTS.size,
                 status = ClassSessionStatus.COMPLETED,
-                topicNote = "حل معادلات الدرجة الثانية وتطبيقات المميز",
+                contentType = ClassContentType.EXAM,
+                topicNote = "اختبار قصير: معادلات الدرجة الثانية وتطبيقات المميز",
             )
             list += ClassSession(
                 id = "cls-today-live",
@@ -352,6 +368,7 @@ class InMemoryScheduleRepository(
                 endTimeLabel = "05:30 م",
                 studentCount = BASE_STUDENTS.size,
                 status = ClassSessionStatus.LIVE,
+                contentType = ClassContentType.EXPLANATION,
                 topicNote = "تطبيقات القيم العظمى والصغرى",
             )
             list += ClassSession(
@@ -365,6 +382,7 @@ class InMemoryScheduleRepository(
                 studentCount = BASE_STUDENTS.size,
                 status = ClassSessionStatus.UPCOMING,
                 type = ClassSessionType.EXCEPTIONAL,
+                contentType = ClassContentType.REVIEW,
                 topicNote = "مراجعة استثنائية قبل اختبار الشهر",
             )
 

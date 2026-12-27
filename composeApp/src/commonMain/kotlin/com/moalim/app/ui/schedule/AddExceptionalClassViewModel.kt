@@ -3,6 +3,7 @@ package com.moalim.app.ui.schedule
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.GroupsRepository
 import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.domain.model.ClassContentType
 import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.domain.model.SecondaryGrade
@@ -33,6 +34,7 @@ data class AddExceptionalClassUiState(
     val selectedDate: LocalDate,
     val timeOptions: List<ExceptionalTimeOption> = DEFAULT_TIME_OPTIONS,
     val selectedTimeOption: ExceptionalTimeOption = DEFAULT_TIME_OPTIONS[2],
+    val selectedContentType: ClassContentType = ClassContentType.EXPLANATION,
     val topicNote: String = "",
     val groupError: String? = null,
     val createdSession: ClassSession? = null,
@@ -85,6 +87,10 @@ class AddExceptionalClassViewModel(
         _uiState.update { it.copy(selectedTimeOption = option) }
     }
 
+    fun onContentTypeSelected(contentType: ClassContentType) {
+        _uiState.update { it.copy(selectedContentType = contentType) }
+    }
+
     fun onTopicNoteChange(note: String) {
         _uiState.update { it.copy(topicNote = note) }
     }
@@ -103,6 +109,7 @@ class AddExceptionalClassViewModel(
             startTimeLabel = current.selectedTimeOption.startLabel,
             endTimeLabel = current.selectedTimeOption.endLabel,
             topicNote = current.topicNote,
+            contentType = current.selectedContentType,
         )
         _uiState.update { it.copy(createdSession = created) }
         return true

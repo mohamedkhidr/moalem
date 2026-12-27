@@ -39,6 +39,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,9 +53,21 @@ import com.moalim.app.domain.model.AttendanceStatus
 import com.moalim.app.domain.model.StudentAttendanceEntry
 import com.moalim.app.domain.schedule.CalendarCalculator
 import com.moalim.app.ui.classdetail.attendanceStatusColor
+import com.moalim.app.ui.components.StitchAdaptiveModal
 import com.moalim.app.ui.components.StitchGradePill
+import com.moalim.app.ui.components.StitchNumericBadge
 import com.moalim.app.ui.components.StitchStatusPill
 import com.moalim.app.ui.theme.MoallemTheme
+import moalim.composeapp.generated.resources.Res
+import moalim.composeapp.generated.resources.ic_whatsapp_alert
+import moalim.composeapp.generated.resources.modal_absent_all_present
+import moalim.composeapp.generated.resources.modal_absent_review_action
+import moalim.composeapp.generated.resources.modal_absent_review_subtitle
+import moalim.composeapp.generated.resources.modal_absent_review_title
+import moalim.composeapp.generated.resources.modal_absent_whatsapp_send
+import moalim.composeapp.generated.resources.modal_absent_whatsapp_sent
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Active Attendance Taking Screen matched 1:1 to Stitch (`node_15715416595596969295` & `node_7995993850246942739`):
@@ -78,6 +94,9 @@ fun AttendanceScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         val isDesktop = maxWidth >= 900.dp
+        var showAbsentReviewModal by rememberSaveable { mutableStateOf(false) }
+        var alertedStudentIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+        val absentStudents = uiState.roster.filter { it.status == AttendanceStatus.ABSENT }
 
         Column(modifier = Modifier.fillMaxSize()) {
             // Contextual Stitch Task Flow Header
@@ -149,20 +168,42 @@ fun AttendanceScreen(
                             }
                         }
 
-                        Button(
-                            onClick = { viewModel.finishAndCompleteClass() },
-                            shape = RoundedCornerShape(12.dp),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.FactCheck,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(6.dp))
-                            Text(
-                                text = if (isDesktop) "إنهاء الحصة وحفظ الحضور" else "إنهاء وحفظ",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
+                            OutlinedButton(
+                                onClick = { showAbsentReviewModal = true },
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_whatsapp_alert),
+                                    contentDescription = null,
+                                    tint = MoallemTheme.colors.success,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = "${stringResource(Res.string.modal_absent_review_action)} (${absentStudents.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+
+                            Button(
+                                onClick = { viewModel.finishAndCompleteClass() },
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.FactCheck,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Text(
+                                    text = if (isDesktop) "إنهاء الحصة وحفظ الحضور" else "إنهاء وحفظ",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -235,6 +276,131 @@ fun AttendanceScreen(
                             onMarkAllPresent = viewModel::markAllPresent,
                             onSelectStatus = viewModel::markStudent,
                         )
+                    }
+                }
+            }
+        }
+
+        // Stitch Absent Review Modal (`#absent-modal`) with WhatsApp Parent Alert Buttons
+        if (showAbsentReviewModal) {
+            StitchAdaptiveModal(
+                title = stringResource(Res.string.modal_absent_review_title),
+                subtitle = stringResource(Res.string.modal_absent_review_subtitle),
+                onDismiss = { showAbsentReviewModal = false },
+                maxDesktopWidth = 600.dp,
+                headerBadge = {
+                    StitchNumericBadge(
+                        text = "${absentStudents.size}",
+                        containerColor = if (absentStudents.isNotEmpty()) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MoallemTheme.colors.successContainer
+                        },
+                        contentColor = if (absentStudents.isNotEmpty()) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MoallemTheme.colors.onSuccessContainer
+                        },
+                    )
+                },
+            ) {
+                if (absentStudents.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MoallemTheme.colors.successContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MoallemTheme.colors.onSuccessContainer,
+                            )
+                            Text(
+                                text = stringResource(Res.string.modal_absent_all_present),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MoallemTheme.colors.onSuccessContainer,
+                            )
+                        }
+                    }
+                } else {
+                    absentStudents.forEach { student ->
+                        val sent = student.studentId in alertedStudentIds
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MoallemTheme.colors.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = student.studentName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = student.qrCode,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (sent) {
+                                        MoallemTheme.colors.surfaceContainer
+                                    } else {
+                                        MoallemTheme.colors.successContainer
+                                    },
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(enabled = !sent) {
+                                            alertedStudentIds = alertedStudentIds + student.studentId
+                                        },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(Res.drawable.ic_whatsapp_alert),
+                                            contentDescription = null,
+                                            tint = if (sent) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MoallemTheme.colors.onSuccessContainer
+                                            },
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = if (sent) {
+                                                stringResource(Res.string.modal_absent_whatsapp_sent)
+                                            } else {
+                                                stringResource(Res.string.modal_absent_whatsapp_send)
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (sent) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MoallemTheme.colors.onSuccessContainer
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

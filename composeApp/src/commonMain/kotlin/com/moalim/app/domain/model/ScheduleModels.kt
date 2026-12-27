@@ -22,6 +22,12 @@ enum class ClassSessionType(val arabicLabel: String?) {
     MAKEUP("تعويضية"),
 }
 
+enum class ClassContentType(val arabicLabel: String) {
+    EXPLANATION("شرح"),
+    EXAM("امتحان"),
+    REVIEW("مراجعة"),
+}
+
 enum class ClassStatusFilter(val arabicLabel: String) {
     ALL("الكل"),
     UPCOMING("قادمة"),
@@ -40,6 +46,7 @@ data class ClassSession(
     val studentCount: Int,
     val status: ClassSessionStatus,
     val type: ClassSessionType = ClassSessionType.REGULAR,
+    val contentType: ClassContentType = ClassContentType.EXPLANATION,
     val topicNote: String? = null,
     val cancellationReason: String? = null,
     val makeupForSessionId: String? = null,

@@ -1,0 +1,122 @@
+<resources>
+    <!-- Brand & Navigation -->
+    <string name="app_name">مُعلّم</string>
+    <string name="app_tagline">منصتك المتكاملة لإدارة الحصص، الحضور بـ QR، والاشتراكات الشهرية</string>
+    <string name="app_version_ready">الإصدار 2.4 • جاهز للعمل</string>
+    <string name="nav_schedule_desktop">الجدول والحصص</string>
+    <string name="nav_schedule_mobile">الرئيسية</string>
+    <string name="nav_groups">المجموعات</string>
+    <string name="nav_students">الطلاب</string>
+    <string name="nav_payments">المالية</string>
+    <string name="nav_statistics">الإحصائيات</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="teacher_badge">أ. كريم المنصور • رياضيات</string>
+    <string name="live_class_pill">حصة جارية • الآن</string>
+    <string name="live_class_prefix">جارية:</string>
+    <string name="toggle_theme_light">التبديل للوضع الفاتح</string>
+    <string name="toggle_theme_dark">التبديل للوضع الداكن</string>
+    <string name="theme_light_short">الوضع النهاري</string>
+    <string name="theme_dark_short">الوضع الليلي</string>
+
+    <!-- Common Actions -->
+    <string name="action_continue">متابعة</string>
+    <string name="action_next">التالي</string>
+    <string name="action_previous">السابق</string>
+    <string name="action_skip">تخطي</string>
+    <string name="action_start_now">ابدأ الآن</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_save">حفظ</string>
+    <string name="action_reset">إعادة ضبط</string>
+    <string name="action_clear_filters">مسح الفلاتر</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_today">اليوم</string>
+    <string name="action_all">الكل</string>
+
+    <!-- Auth -->
+    <string name="auth_login">تسجيل الدخول</string>
+    <string name="auth_register">إنشاء حساب جديد</string>
+    <string name="auth_sign_out">تسجيل الخروج</string>
+
+    <!-- Grades -->
+    <string name="grade_all">كل المراحل</string>
+    <string name="grade_one">الأول الثانوي</string>
+    <string name="grade_two">الثاني الثانوي</string>
+    <string name="grade_three">الثالث الثانوي</string>
+    <string name="grade_one_short">أولى ثانوي</string>
+    <string name="grade_two_short">ثانية ثانوي</string>
+    <string name="grade_three_short">ثالثة ثانوي</string>
+    <string name="grade_one_chip">1ث</string>
+    <string name="grade_two_chip">2ث</string>
+    <string name="grade_three_chip">3ث</string>
+
+    <!-- Schedule Dashboard (Main Screen) -->
+    <string name="schedule_title_monthly">الجدول الشهري للحصص</string>
+    <string name="schedule_title_weekly">الجدول الأسبوعي للحصص</string>
+    <string name="schedule_title_daily">الجدول اليومي للحصص</string>
+    <string name="schedule_mode_monthly">شهري</string>
+    <string name="schedule_mode_weekly">أسبوعي</string>
+    <string name="schedule_mode_daily">يومي</string>
+    <string name="schedule_create_class">إنشاء حصة</string>
+    <string name="schedule_create_exceptional">إنشاء حصة استثنائية</string>
+    <string name="schedule_filters_title">تصفية الحصص</string>
+    <string name="schedule_filter_grade">المرحلة الدراسية</string>
+    <string name="schedule_filter_group">المجموعة</string>
+    <string name="schedule_filter_all_groups">كل المجموعات</string>
+    <string name="schedule_filter_content">محتوى الحصة</string>
+    <string name="schedule_filter_status">حالة الحصة</string>
+    <string name="schedule_filter_type">نوع الحصة</string>
+    <string name="schedule_content_explanation">شرح</string>
+    <string name="schedule_content_exam">امتحان</string>
+    <string name="schedule_content_review">مراجعة</string>
+    <string name="schedule_status_all">كل الحالات</string>
+    <string name="schedule_status_upcoming">قادمة</string>
+    <string name="schedule_status_live">جارية الآن</string>
+    <string name="schedule_status_completed">مكتملة</string>
+    <string name="schedule_status_missed">فائتة</string>
+    <string name="schedule_status_cancelled">ملغاة</string>
+    <string name="schedule_status_missed_or_cancelled">فائتة / ملغاة</string>
+    <string name="schedule_type_regular">أساسية</string>
+    <string name="schedule_type_exceptional">استثنائية</string>
+    <string name="schedule_type_makeup">تعويضية</string>
+    <string name="schedule_drawer_day_list">قائمة حصص اليوم</string>
+    <string name="schedule_drawer_session_detail">تفاصيل الحصة</string>
+    <string name="schedule_drawer_open_full">فتح صفحة الحصة الكاملة</string>
+    <string name="schedule_drawer_start_attendance">بدء التحضير الآن</string>
+    <string name="schedule_drawer_back_to_list">العودة لقائمة اليوم</string>
+    <string name="schedule_drawer_reopen">عرض قائمة حصص اليوم</string>
+    <string name="schedule_day_off_set">تعيين يوم إجازة</string>
+    <string name="schedule_day_off_unset">إلغاء يوم الإجازة</string>
+    <string name="schedule_day_off_badge">يوم إجازة</string>
+    <string name="schedule_day_off_empty">هذا اليوم محدد كيوم إجازة — لا توجد حصص مجدولة.</string>
+    <string name="schedule_empty_day">لا توجد حصص في هذا اليوم</string>
+    <string name="schedule_empty_filtered">لا توجد حصص مطابقة لخيارات التصفية الحالية</string>
+
+    <!-- Modals & Popups -->
+    <string name="modal_add_group_title">إضافة مجموعة جديدة</string>
+    <string name="modal_edit_group_title">تعديل المجموعة</string>
+    <string name="modal_add_group_subtitle">الاسم اختياري، والجمعة متاحة ضمن الأيام (بدون قاعة أو سعة قصوى)</string>
+    <string name="modal_add_student_title">إضافة طالب جديد</string>
+    <string name="modal_add_student_subtitle">يتم تصفية المجموعات تلقائيًا حسب المرحلة وتحديث بطاقة QR مباشرة</string>
+    <string name="modal_add_exceptional_title">إنشاء حصة استثنائية جديدة</string>
+    <string name="modal_add_exceptional_subtitle">مخصصة للحصص الاستثنائية فقط — التعويضية تُنشأ من الحصة الفائتة أو الملغاة</string>
+    <string name="modal_exceptional_only_badge">استثنائية فقط</string>
+    <string name="modal_absent_review_title">مراجعة الطلاب الغائبين</string>
+    <string name="modal_absent_review_subtitle">أرسل تنبيه غياب فوري لولي الأمر عبر واتساب قبل إنهاء الحصة</string>
+    <string name="modal_absent_review_action">مراجعة الغياب</string>
+    <string name="modal_absent_whatsapp_send">تنبيه واتساب</string>
+    <string name="modal_absent_whatsapp_sent">تم الإرسال</string>
+    <string name="modal_absent_all_present">جميع طلاب المجموعة حاضرون في هذه الحصة</string>
+    <string name="modal_qr_title">بطاقة QR للطالب</string>
+
+    <!-- Groups, Students, Payments, Statistics & Settings -->
+    <string name="groups_title">إدارة المجموعات</string>
+    <string name="groups_add_button">إضافة مجموعة</string>
+    <string name="students_title">دليل الطلاب</string>
+    <string name="students_add_button">إضافة طالب</string>
+    <string name="payments_title">المالية والمدفوعات</string>
+    <string name="payments_mark_paid">تسجيل الدفع</string>
+    <string name="statistics_title">الإحصائيات والتقارير</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_appearance">المظهر</string>
+</resources>

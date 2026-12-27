@@ -52,7 +52,7 @@ val sharedModule: Module = module {
     viewModelOf(::ThemeViewModel)
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::AuthViewModel)
-    viewModelOf(::ScheduleViewModel)
+    viewModel { ScheduleViewModel(get(), get(), get()) }
     viewModelOf(::AddExceptionalClassViewModel)
     viewModelOf(::GroupsViewModel)
     viewModelOf(::StudentsViewModel)

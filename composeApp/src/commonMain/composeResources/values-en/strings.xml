@@ -1,0 +1,122 @@
+<resources>
+    <!-- Brand & Navigation -->
+    <string name="app_name">Moallem</string>
+    <string name="app_tagline">Your unified platform for class schedules, QR attendance, and monthly tuition tracking</string>
+    <string name="app_version_ready">Version 2.4 • Ready</string>
+    <string name="nav_schedule_desktop">Schedule &amp; Classes</string>
+    <string name="nav_schedule_mobile">Home</string>
+    <string name="nav_groups">Groups</string>
+    <string name="nav_students">Students</string>
+    <string name="nav_payments">Finance</string>
+    <string name="nav_statistics">Statistics</string>
+    <string name="nav_settings">Settings</string>
+    <string name="teacher_badge">Mr. Kareem Al-Mansour • Math</string>
+    <string name="live_class_pill">Live Class • Now</string>
+    <string name="live_class_prefix">Live:</string>
+    <string name="toggle_theme_light">Switch to Light Mode</string>
+    <string name="toggle_theme_dark">Switch to Dark Mode</string>
+    <string name="theme_light_short">Light Mode</string>
+    <string name="theme_dark_short">Dark Mode</string>
+
+    <!-- Common Actions -->
+    <string name="action_continue">Continue</string>
+    <string name="action_next">Next</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_start_now">Start Now</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_clear_filters">Clear Filters</string>
+    <string name="action_back">Back</string>
+    <string name="action_today">Today</string>
+    <string name="action_all">All</string>
+
+    <!-- Auth -->
+    <string name="auth_login">Sign In</string>
+    <string name="auth_register">Create Account</string>
+    <string name="auth_sign_out">Sign Out</string>
+
+    <!-- Grades -->
+    <string name="grade_all">All Grades</string>
+    <string name="grade_one">1st Secondary</string>
+    <string name="grade_two">2nd Secondary</string>
+    <string name="grade_three">3rd Secondary</string>
+    <string name="grade_one_short">Grade 1</string>
+    <string name="grade_two_short">Grade 2</string>
+    <string name="grade_three_short">Grade 3</string>
+    <string name="grade_one_chip">G1</string>
+    <string name="grade_two_chip">G2</string>
+    <string name="grade_three_chip">G3</string>
+
+    <!-- Schedule Dashboard (Main Screen) -->
+    <string name="schedule_title_monthly">Monthly Class Schedule</string>
+    <string name="schedule_title_weekly">Weekly Class Schedule</string>
+    <string name="schedule_title_daily">Daily Class Schedule</string>
+    <string name="schedule_mode_monthly">Monthly</string>
+    <string name="schedule_mode_weekly">Weekly</string>
+    <string name="schedule_mode_daily">Daily</string>
+    <string name="schedule_create_class">Create Class</string>
+    <string name="schedule_create_exceptional">Create Exceptional Class</string>
+    <string name="schedule_filters_title">Filter Classes</string>
+    <string name="schedule_filter_grade">Grade Level</string>
+    <string name="schedule_filter_group">Group</string>
+    <string name="schedule_filter_all_groups">All Groups</string>
+    <string name="schedule_filter_content">Class Content</string>
+    <string name="schedule_filter_status">Class Status</string>
+    <string name="schedule_filter_type">Class Type</string>
+    <string name="schedule_content_explanation">Lesson</string>
+    <string name="schedule_content_exam">Exam</string>
+    <string name="schedule_content_review">Review</string>
+    <string name="schedule_status_all">All Statuses</string>
+    <string name="schedule_status_upcoming">Upcoming</string>
+    <string name="schedule_status_live">Live Now</string>
+    <string name="schedule_status_completed">Completed</string>
+    <string name="schedule_status_missed">Missed</string>
+    <string name="schedule_status_cancelled">Cancelled</string>
+    <string name="schedule_status_missed_or_cancelled">Missed / Cancelled</string>
+    <string name="schedule_type_regular">Scheduled</string>
+    <string name="schedule_type_exceptional">Exceptional</string>
+    <string name="schedule_type_makeup">Makeup</string>
+    <string name="schedule_drawer_day_list">Day Class List</string>
+    <string name="schedule_drawer_session_detail">Session Details</string>
+    <string name="schedule_drawer_open_full">Open Full Class Page</string>
+    <string name="schedule_drawer_start_attendance">Start Attendance Now</string>
+    <string name="schedule_drawer_back_to_list">Back to Day List</string>
+    <string name="schedule_drawer_reopen">Show Day Class List</string>
+    <string name="schedule_day_off_set">Mark Day Off</string>
+    <string name="schedule_day_off_unset">Remove Day Off</string>
+    <string name="schedule_day_off_badge">Day Off</string>
+    <string name="schedule_day_off_empty">This day is marked as a day off — no classes scheduled.</string>
+    <string name="schedule_empty_day">No classes scheduled for this day</string>
+    <string name="schedule_empty_filtered">No classes match the active filters</string>
+
+    <!-- Modals & Popups -->
+    <string name="modal_add_group_title">Add New Group</string>
+    <string name="modal_edit_group_title">Edit Group</string>
+    <string name="modal_add_group_subtitle">Optional name, Friday included (no room or max capacity)</string>
+    <string name="modal_add_student_title">Add New Student</string>
+    <string name="modal_add_student_subtitle">Groups filter dynamically by grade with a live QR preview</string>
+    <string name="modal_add_exceptional_title">Create Exceptional Class</string>
+    <string name="modal_add_exceptional_subtitle">Exceptional classes only — makeup classes are created from missed or cancelled classes</string>
+    <string name="modal_exceptional_only_badge">Exceptional Only</string>
+    <string name="modal_absent_review_title">Review Absent Students</string>
+    <string name="modal_absent_review_subtitle">Send instant WhatsApp absence alerts to parents before finishing</string>
+    <string name="modal_absent_review_action">Review Absent</string>
+    <string name="modal_absent_whatsapp_send">WhatsApp Alert</string>
+    <string name="modal_absent_whatsapp_sent">Sent</string>
+    <string name="modal_absent_all_present">All enrolled students are present in this class</string>
+    <string name="modal_qr_title">Student QR Card</string>
+
+    <!-- Groups, Students, Payments, Statistics & Settings -->
+    <string name="groups_title">Groups Management</string>
+    <string name="groups_add_button">Add Group</string>
+    <string name="students_title">Students Directory</string>
+    <string name="students_add_button">Add Student</string>
+    <string name="payments_title">Payments &amp; Finance</string>
+    <string name="payments_mark_paid">Mark Paid</string>
+    <string name="statistics_title">Statistics &amp; Reports</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+</resources>
