@@ -9,7 +9,9 @@ import com.moalim.app.data.repository.ThemeRepository
 import com.moalim.app.domain.schedule.DateProvider
 import com.moalim.app.domain.schedule.SystemDateProvider
 import com.moalim.app.getPlatform
+import com.moalim.app.ui.attendance.AttendanceViewModel
 import com.moalim.app.ui.auth.AuthViewModel
+import com.moalim.app.ui.classdetail.ClassDetailViewModel
 import com.moalim.app.ui.onboarding.OnboardingViewModel
 import com.moalim.app.ui.schedule.ScheduleViewModel
 import com.moalim.app.ui.theme.ThemeViewModel
@@ -17,6 +19,7 @@ import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.bind
@@ -35,6 +38,8 @@ val sharedModule: Module = module {
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::AuthViewModel)
     viewModelOf(::ScheduleViewModel)
+    viewModel { (classId: String) -> ClassDetailViewModel(classId, get(), get()) }
+    viewModel { (classId: String) -> AttendanceViewModel(classId, get()) }
 }
 
 fun initKoin(appDeclaration: KoinAppDeclaration = {}) {

@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -57,6 +58,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.domain.model.ClassSession
+import com.moalim.app.domain.model.ClassSessionStatus
+import com.moalim.app.navigation.AttendanceRoute
 import com.moalim.app.navigation.ClassDetailRoute
 import com.moalim.app.navigation.GroupsRoute
 import com.moalim.app.navigation.PaymentsRoute
@@ -65,7 +68,10 @@ import com.moalim.app.navigation.SettingsRoute
 import com.moalim.app.navigation.StatisticsRoute
 import com.moalim.app.navigation.StudentsRoute
 import com.moalim.app.navigation.TopLevelDestination
-import com.moalim.app.ui.schedule.ClassDetailStubScreen
+import com.moalim.app.ui.attendance.AttendanceScreen
+import com.moalim.app.ui.attendance.AttendanceViewModel
+import com.moalim.app.ui.classdetail.ClassDetailScreen
+import com.moalim.app.ui.classdetail.ClassDetailViewModel
 import com.moalim.app.ui.schedule.ScheduleScreen
 import com.moalim.app.ui.screens.GroupsPlaceholderScreen
 import com.moalim.app.ui.screens.PaymentsPlaceholderScreen
@@ -74,6 +80,8 @@ import com.moalim.app.ui.screens.StatisticsPlaceholderScreen
 import com.moalim.app.ui.screens.StudentsPlaceholderScreen
 import com.moalim.app.ui.theme.MoallemTheme
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import moalim.composeapp.generated.resources.Res
 import moalim.composeapp.generated.resources.app_name
 import moalim.composeapp.generated.resources.live_class_pill
@@ -98,7 +106,8 @@ fun MoallemShell(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val liveSession = scheduleRepository.activeLiveSession()
+    val allSessions by scheduleRepository.sessions.collectAsStateWithLifecycle()
+    val liveSession = allSessions.firstOrNull { it.status == ClassSessionStatus.LIVE }
 
     val activeDestination = when {
         currentDestination?.hasRoute<GroupsRoute>() == true -> TopLevelDestination.GROUPS
@@ -184,9 +193,31 @@ fun MoallemShell(
                     }
                     composable<ClassDetailRoute> { backStackEntry ->
                         val route = backStackEntry.toRoute<ClassDetailRoute>()
-                        ClassDetailStubScreen(
-                            session = scheduleRepository.getSessionById(route.classId),
+                        val detailViewModel: ClassDetailViewModel = koinViewModel(
+                            key = "class-detail-${route.classId}",
+                            parameters = { parametersOf(route.classId) },
+                        )
+                        ClassDetailScreen(
+                            viewModel = detailViewModel,
                             onBack = { navController.popBackStack() },
+                            onOpenAttendance = { id ->
+                                navController.navigate(AttendanceRoute(id))
+                            },
+                            onOpenClass = { id ->
+                                navController.navigate(ClassDetailRoute(id))
+                            },
+                        )
+                    }
+                    composable<AttendanceRoute> { backStackEntry ->
+                        val route = backStackEntry.toRoute<AttendanceRoute>()
+                        val attendanceViewModel: AttendanceViewModel = koinViewModel(
+                            key = "attendance-${route.classId}",
+                            parameters = { parametersOf(route.classId) },
+                        )
+                        AttendanceScreen(
+                            viewModel = attendanceViewModel,
+                            onBack = { navController.popBackStack() },
+                            onFinished = { navController.popBackStack() },
                         )
                     }
                     composable<GroupsRoute> {

@@ -42,6 +42,8 @@ data class ClassSession(
     val type: ClassSessionType = ClassSessionType.REGULAR,
     val topicNote: String? = null,
     val cancellationReason: String? = null,
+    val makeupForSessionId: String? = null,
+    val createdMakeupSessionId: String? = null,
 ) {
     val timeRangeLabel: String
         get() = "$startTimeLabel - $endTimeLabel"

@@ -57,6 +57,19 @@ class ScheduleViewModel(
     )
     val uiState: StateFlow<ScheduleUiState> = _uiState.asStateFlow()
 
+    val sessionsSource: StateFlow<List<ClassSession>> = scheduleRepository.sessions
+
+    fun refresh() {
+        val current = _uiState.value
+        _uiState.value = buildState(
+            selectedDate = current.selectedDate,
+            displayedAnchorDate = current.displayedAnchorDate,
+            calendarMode = current.calendarMode,
+            selectedGrade = current.selectedGrade,
+            selectedStatusFilter = current.selectedStatusFilter,
+        )
+    }
+
     fun selectDate(date: LocalDate) {
         val current = _uiState.value
         val nextAnchor = if (

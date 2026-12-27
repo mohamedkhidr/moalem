@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,11 @@ fun ScheduleScreen(
     viewModel: ScheduleViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val sessionsSource by viewModel.sessionsSource.collectAsStateWithLifecycle()
+
+    LaunchedEffect(sessionsSource) {
+        viewModel.refresh()
+    }
 
     BoxWithConstraints(
         modifier = Modifier

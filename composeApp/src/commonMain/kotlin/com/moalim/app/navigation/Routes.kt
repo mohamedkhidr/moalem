@@ -39,6 +39,11 @@ data class ClassDetailRoute(
     val classId: String,
 )
 
+@Serializable
+data class AttendanceRoute(
+    val classId: String,
+)
+
 enum class TopLevelDestination(
     val route: Any,
     val desktopLabel: String,

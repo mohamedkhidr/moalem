@@ -1,29 +1,70 @@
 package com.moalim.app.data.repository
 
+import com.moalim.app.domain.model.AttendanceStatus
 import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
 import com.moalim.app.domain.model.ClassSessionType
+import com.moalim.app.domain.model.QrCheckInResult
 import com.moalim.app.domain.model.SecondaryGrade
+import com.moalim.app.domain.model.StudentAttendanceEntry
 import com.moalim.app.domain.schedule.CalendarCalculator
 import com.moalim.app.domain.schedule.DateProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 
 interface ScheduleRepository {
     val sessions: StateFlow<List<ClassSession>>
+    val attendanceByClass: StateFlow<Map<String, List<StudentAttendanceEntry>>>
+
     fun getSessionById(id: String): ClassSession?
     fun activeLiveSession(): ClassSession?
+    fun getAttendanceForClass(classId: String): List<StudentAttendanceEntry>
+
+    fun startAttendance(classId: String): Boolean
+    fun rescheduleClass(
+        classId: String,
+        newDate: LocalDate,
+        newStartTimeLabel: String,
+        newEndTimeLabel: String,
+    ): Boolean
+
+    fun cancelClass(classId: String, reason: String): Boolean
+    fun updateLessonNotes(classId: String, notes: String)
+    fun markStudentAttendance(classId: String, studentId: String, status: AttendanceStatus)
+    fun markAllPresent(classId: String)
+    fun checkInByQrCode(classId: String, rawCode: String): QrCheckInResult
+    fun completeClass(classId: String, lessonNotes: String? = null): Boolean
+
+    /**
+     * Creates a makeup class ONLY when [sourceClassId] refers to a MISSED or CANCELLED class.
+     * Returns null if the source class does not exist or is in any other state.
+     */
+    fun createMakeupClass(
+        sourceClassId: String,
+        date: LocalDate,
+        startTimeLabel: String,
+        endTimeLabel: String,
+        topicNote: String? = null,
+    ): ClassSession?
 }
 
 class InMemoryScheduleRepository(
     dateProvider: DateProvider,
 ) : ScheduleRepository {
-    private val _sessions = MutableStateFlow(seedWeekSessions(dateProvider.today()))
+    private val initialSessions = seedWeekSessions(dateProvider.today())
+    private val _sessions = MutableStateFlow(initialSessions)
     override val sessions: StateFlow<List<ClassSession>> = _sessions.asStateFlow()
+
+    private val _attendanceByClass = MutableStateFlow(seedAttendanceRosters(initialSessions))
+    override val attendanceByClass: StateFlow<Map<String, List<StudentAttendanceEntry>>> =
+        _attendanceByClass.asStateFlow()
+
+    private var makeupSequence: Int = 1
 
     override fun getSessionById(id: String): ClassSession? =
         _sessions.value.firstOrNull { it.id == id }
@@ -31,7 +72,204 @@ class InMemoryScheduleRepository(
     override fun activeLiveSession(): ClassSession? =
         _sessions.value.firstOrNull { it.status == ClassSessionStatus.LIVE }
 
+    override fun getAttendanceForClass(classId: String): List<StudentAttendanceEntry> =
+        _attendanceByClass.value[classId].orEmpty()
+
+    override fun startAttendance(classId: String): Boolean {
+        val target = getSessionById(classId) ?: return false
+        if (target.status != ClassSessionStatus.UPCOMING && target.status != ClassSessionStatus.LIVE) {
+            return false
+        }
+        if (target.status == ClassSessionStatus.UPCOMING) {
+            updateSession(classId) { it.copy(status = ClassSessionStatus.LIVE) }
+        }
+        return true
+    }
+
+    override fun rescheduleClass(
+        classId: String,
+        newDate: LocalDate,
+        newStartTimeLabel: String,
+        newEndTimeLabel: String,
+    ): Boolean {
+        val target = getSessionById(classId) ?: return false
+        if (target.status != ClassSessionStatus.UPCOMING && target.status != ClassSessionStatus.LIVE) {
+            return false
+        }
+        updateSession(classId) {
+            it.copy(
+                date = newDate,
+                startTimeLabel = newStartTimeLabel.trim(),
+                endTimeLabel = newEndTimeLabel.trim(),
+            )
+        }
+        return true
+    }
+
+    override fun cancelClass(classId: String, reason: String): Boolean {
+        val target = getSessionById(classId) ?: return false
+        if (target.status != ClassSessionStatus.UPCOMING && target.status != ClassSessionStatus.LIVE) {
+            return false
+        }
+        val cleanReason = reason.trim().ifEmpty { "تم إلغاء الحصة بواسطة المعلم" }
+        updateSession(classId) {
+            it.copy(
+                status = ClassSessionStatus.CANCELLED,
+                cancellationReason = cleanReason,
+            )
+        }
+        return true
+    }
+
+    override fun updateLessonNotes(classId: String, notes: String) {
+        updateSession(classId) {
+            it.copy(topicNote = notes.trim().ifEmpty { null })
+        }
+    }
+
+    override fun markStudentAttendance(
+        classId: String,
+        studentId: String,
+        status: AttendanceStatus,
+    ) {
+        _attendanceByClass.update { map ->
+            val currentRoster = map[classId] ?: return@update map
+            val updatedRoster = currentRoster.map { entry ->
+                if (entry.studentId == studentId) entry.copy(status = status) else entry
+            }
+            map + (classId to updatedRoster)
+        }
+    }
+
+    override fun markAllPresent(classId: String) {
+        _attendanceByClass.update { map ->
+            val currentRoster = map[classId] ?: return@update map
+            val updatedRoster = currentRoster.map { it.copy(status = AttendanceStatus.PRESENT) }
+            map + (classId to updatedRoster)
+        }
+    }
+
+    override fun checkInByQrCode(classId: String, rawCode: String): QrCheckInResult {
+        val normalized = rawCode.trim()
+        if (normalized.isEmpty()) {
+            return QrCheckInResult.NotFound("")
+        }
+        val roster = _attendanceByClass.value[classId].orEmpty()
+        val matched = roster.firstOrNull { it.qrCode.equals(normalized, ignoreCase = true) }
+            ?: return QrCheckInResult.NotFound(normalized)
+
+        if (matched.status == AttendanceStatus.PRESENT) {
+            return QrCheckInResult.AlreadyPresent(matched.studentName)
+        }
+
+        markStudentAttendance(classId, matched.studentId, AttendanceStatus.PRESENT)
+        return QrCheckInResult.CheckedIn(matched.studentName)
+    }
+
+    override fun completeClass(classId: String, lessonNotes: String?): Boolean {
+        val target = getSessionById(classId) ?: return false
+        if (target.status == ClassSessionStatus.MISSED || target.status == ClassSessionStatus.CANCELLED) {
+            return false
+        }
+        updateSession(classId) { current ->
+            current.copy(
+                status = ClassSessionStatus.COMPLETED,
+                topicNote = lessonNotes?.trim()?.ifEmpty { null } ?: current.topicNote,
+            )
+        }
+        return true
+    }
+
+    override fun createMakeupClass(
+        sourceClassId: String,
+        date: LocalDate,
+        startTimeLabel: String,
+        endTimeLabel: String,
+        topicNote: String?,
+    ): ClassSession? {
+        val source = getSessionById(sourceClassId) ?: return null
+        if (source.status != ClassSessionStatus.MISSED && source.status != ClassSessionStatus.CANCELLED) {
+            return null
+        }
+
+        val newId = "cls-makeup-${makeupSequence++}"
+        val makeupSession = ClassSession(
+            id = newId,
+            groupId = source.groupId,
+            groupName = "${source.groupName} (تعويضية)",
+            grade = source.grade,
+            date = date,
+            startTimeLabel = startTimeLabel.trim(),
+            endTimeLabel = endTimeLabel.trim(),
+            studentCount = source.studentCount,
+            status = ClassSessionStatus.UPCOMING,
+            type = ClassSessionType.MAKEUP,
+            topicNote = topicNote?.trim()?.ifEmpty { null } ?: "حصة تعويضية عن حصة ${CalendarCalculator.formatFullArabicDate(source.date)}",
+            makeupForSessionId = source.id,
+        )
+
+        val sourceRoster = getAttendanceForClass(source.id).map { it.copy(status = AttendanceStatus.ABSENT) }
+        _attendanceByClass.update { map ->
+            map + (newId to sourceRoster)
+        }
+        _sessions.update { list ->
+            val updated = list.map { item ->
+                if (item.id == source.id) item.copy(createdMakeupSessionId = newId) else item
+            } + makeupSession
+            updated.sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+        }
+
+        return makeupSession
+    }
+
+    private fun updateSession(classId: String, transform: (ClassSession) -> ClassSession) {
+        _sessions.update { list ->
+            list.map { session ->
+                if (session.id == classId) transform(session) else session
+            }.sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+        }
+    }
+
     private companion object {
+        val BASE_STUDENTS = listOf(
+            Triple("stu-101", "يوسف أحمد علي", "MOALLEM-STU-101"),
+            Triple("stu-102", "مريم خالد حسن", "MOALLEM-STU-102"),
+            Triple("stu-103", "عمر طارق محمود", "MOALLEM-STU-103"),
+            Triple("stu-104", "سلمى إبراهيم سعيد", "MOALLEM-STU-104"),
+            Triple("stu-105", "كريم محمد عادل", "MOALLEM-STU-105"),
+            Triple("stu-106", "هنا أشرف فتحي", "MOALLEM-STU-106"),
+            Triple("stu-107", "زياد حسام الدين", "MOALLEM-STU-107"),
+            Triple("stu-108", "نور الدين سامي", "MOALLEM-STU-108"),
+        )
+
+        fun seedAttendanceRosters(sessions: List<ClassSession>): Map<String, List<StudentAttendanceEntry>> =
+            sessions.associate { session ->
+                val roster = BASE_STUDENTS.mapIndexed { index, (id, name, qr) ->
+                    val status = when (session.status) {
+                        ClassSessionStatus.COMPLETED -> when {
+                            index < 5 -> AttendanceStatus.PRESENT
+                            index == 5 -> AttendanceStatus.LATE
+                            else -> AttendanceStatus.ABSENT
+                        }
+
+                        ClassSessionStatus.LIVE -> when {
+                            index < 3 -> AttendanceStatus.PRESENT
+                            index == 3 -> AttendanceStatus.LATE
+                            else -> AttendanceStatus.ABSENT
+                        }
+
+                        else -> AttendanceStatus.ABSENT
+                    }
+                    StudentAttendanceEntry(
+                        studentId = id,
+                        studentName = name,
+                        qrCode = qr,
+                        status = status,
+                    )
+                }
+                session.id to roster
+            }
+
         fun seedWeekSessions(today: LocalDate): List<ClassSession> {
             val weekStart = CalendarCalculator.startOfWeekSaturday(today)
             val sat = weekStart
@@ -39,14 +277,12 @@ class InMemoryScheduleRepository(
             val mon = weekStart.plus(2, DateTimeUnit.DAY)
             val tue = weekStart.plus(3, DateTimeUnit.DAY)
             val wed = weekStart.plus(4, DateTimeUnit.DAY)
-            // Keep one day in the week intentionally empty (Thursday unless today is Thursday, in which case Friday)
             val emptyDayOffset = if (CalendarCalculator.daysFromSaturday(today.dayOfWeek) == 5) 6 else 5
             val extraDay = if (emptyDayOffset == 5) weekStart.plus(6, DateTimeUnit.DAY) else weekStart.plus(5, DateTimeUnit.DAY)
 
             val todayIndex = CalendarCalculator.daysFromSaturday(today.dayOfWeek)
             val list = mutableListOf<ClassSession>()
 
-            // Always ensure today has rich live + upcoming + completed sessions
             list += ClassSession(
                 id = "cls-today-completed",
                 groupId = "grp-1a",
@@ -55,7 +291,7 @@ class InMemoryScheduleRepository(
                 date = today,
                 startTimeLabel = "02:00 م",
                 endTimeLabel = "03:30 م",
-                studentCount = 28,
+                studentCount = BASE_STUDENTS.size,
                 status = ClassSessionStatus.COMPLETED,
                 topicNote = "حل معادلات الدرجة الثانية وتطبيقات المميز",
             )
@@ -67,7 +303,7 @@ class InMemoryScheduleRepository(
                 date = today,
                 startTimeLabel = "04:00 م",
                 endTimeLabel = "05:30 م",
-                studentCount = 34,
+                studentCount = BASE_STUDENTS.size,
                 status = ClassSessionStatus.LIVE,
                 topicNote = "تطبيقات القيم العظمى والصغرى",
             )
@@ -79,7 +315,7 @@ class InMemoryScheduleRepository(
                 date = today,
                 startTimeLabel = "06:00 م",
                 endTimeLabel = "07:30 م",
-                studentCount = 24,
+                studentCount = BASE_STUDENTS.size,
                 status = ClassSessionStatus.UPCOMING,
                 type = ClassSessionType.EXCEPTIONAL,
                 topicNote = "مراجعة استثنائية قبل اختبار الشهر",
@@ -94,7 +330,7 @@ class InMemoryScheduleRepository(
                     date = sat,
                     startTimeLabel = "03:00 م",
                     endTimeLabel = "04:30 م",
-                    studentCount = 26,
+                    studentCount = BASE_STUDENTS.size,
                     status = if (sat < today) ClassSessionStatus.COMPLETED else ClassSessionStatus.UPCOMING,
                 )
             }
@@ -108,7 +344,7 @@ class InMemoryScheduleRepository(
                     date = sun,
                     startTimeLabel = "05:00 م",
                     endTimeLabel = "06:30 م",
-                    studentCount = 22,
+                    studentCount = BASE_STUDENTS.size,
                     status = ClassSessionStatus.MISSED,
                     cancellationReason = "تعارض مع جدول امتحانات المدرسة",
                 )
@@ -123,7 +359,7 @@ class InMemoryScheduleRepository(
                     date = mon,
                     startTimeLabel = "04:30 م",
                     endTimeLabel = "06:00 م",
-                    studentCount = 31,
+                    studentCount = BASE_STUDENTS.size,
                     status = if (mon < today) ClassSessionStatus.COMPLETED else ClassSessionStatus.UPCOMING,
                 )
             }
@@ -137,7 +373,7 @@ class InMemoryScheduleRepository(
                     date = tue,
                     startTimeLabel = "03:30 م",
                     endTimeLabel = "05:00 م",
-                    studentCount = 19,
+                    studentCount = BASE_STUDENTS.size,
                     status = ClassSessionStatus.CANCELLED,
                     cancellationReason = "إجازة رسمية — سيتم تعويضها لاحقًا",
                 )
@@ -152,7 +388,7 @@ class InMemoryScheduleRepository(
                     date = wed,
                     startTimeLabel = "06:30 م",
                     endTimeLabel = "08:00 م",
-                    studentCount = 36,
+                    studentCount = BASE_STUDENTS.size,
                     status = ClassSessionStatus.UPCOMING,
                     type = ClassSessionType.EXCEPTIONAL,
                     topicNote = "حل نماذج الوزارة الاسترشادية",
@@ -168,7 +404,7 @@ class InMemoryScheduleRepository(
                     date = extraDay,
                     startTimeLabel = "10:00 ص",
                     endTimeLabel = "11:30 ص",
-                    studentCount = 25,
+                    studentCount = BASE_STUDENTS.size,
                     status = ClassSessionStatus.UPCOMING,
                 )
             }
