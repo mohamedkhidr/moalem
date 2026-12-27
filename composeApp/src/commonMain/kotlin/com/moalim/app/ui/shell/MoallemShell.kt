@@ -291,6 +291,21 @@ fun MoallemShell(
                                 modalSessionCounter += 1
                                 showGroupFormModal = true
                             },
+                            onEditGroup = { groupId ->
+                                editingGroupId = groupId
+                                modalSessionCounter += 1
+                                showGroupFormModal = true
+                            },
+                            onOpenClass = { classId ->
+                                activeClassDetailId = classId
+                            },
+                            onStartAttendance = { classId ->
+                                navController.navigate(AttendanceRoute(classId))
+                            },
+                            onAddExceptionalClass = {
+                                modalSessionCounter += 1
+                                showAddExceptionalClassModal = true
+                            },
                         )
                     }
                     composable<GroupDetailsRoute> { backStackEntry ->
