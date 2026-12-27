@@ -3,6 +3,7 @@ package com.moalim.app.ui.schedule
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.domain.model.ClassSession
+import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.domain.model.ClassStatusFilter
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.schedule.CalendarCalculator
@@ -29,15 +30,20 @@ data class ScheduleUiState(
     val calendarMode: CalendarViewMode = CalendarViewMode.WEEKLY,
     val selectedGrade: SecondaryGrade? = null,
     val selectedStatusFilter: ClassStatusFilter = ClassStatusFilter.ALL,
+    val selectedTypeFilter: ClassSessionType? = null,
     val visibleDays: List<CalendarDayCell> = emptyList(),
     val indicatorsByDate: Map<LocalDate, List<SecondaryGrade>> = emptyMap(),
+    val sessionsByDate: Map<LocalDate, List<ClassSession>> = emptyMap(),
     val selectedDaySessions: List<ClassSession> = emptyList(),
     val totalSessionsOnSelectedDay: Int = 0,
     val headerTitle: String = "",
     val selectedDateLabel: String = "",
+    val todaySubtitle: String = "",
 ) {
     val hasActiveFilters: Boolean
-        get() = selectedGrade != null || selectedStatusFilter != ClassStatusFilter.ALL
+        get() = selectedGrade != null ||
+            selectedStatusFilter != ClassStatusFilter.ALL ||
+            selectedTypeFilter != null
 }
 
 class ScheduleViewModel(
@@ -53,6 +59,7 @@ class ScheduleViewModel(
             calendarMode = CalendarViewMode.WEEKLY,
             selectedGrade = null,
             selectedStatusFilter = ClassStatusFilter.ALL,
+            selectedTypeFilter = null,
         ),
     )
     val uiState: StateFlow<ScheduleUiState> = _uiState.asStateFlow()
@@ -67,6 +74,7 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = current.selectedGrade,
             selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = current.selectedTypeFilter,
         )
     }
 
@@ -86,6 +94,7 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = current.selectedGrade,
             selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = current.selectedTypeFilter,
         )
     }
 
@@ -98,6 +107,7 @@ class ScheduleViewModel(
             calendarMode = mode,
             selectedGrade = current.selectedGrade,
             selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = current.selectedTypeFilter,
         )
     }
 
@@ -121,6 +131,7 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = current.selectedGrade,
             selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = current.selectedTypeFilter,
         )
     }
 
@@ -144,6 +155,7 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = current.selectedGrade,
             selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = current.selectedTypeFilter,
         )
     }
 
@@ -155,6 +167,7 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = current.selectedGrade,
             selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = current.selectedTypeFilter,
         )
     }
 
@@ -166,6 +179,7 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = grade,
             selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = current.selectedTypeFilter,
         )
     }
 
@@ -177,6 +191,19 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = current.selectedGrade,
             selectedStatusFilter = filter,
+            selectedTypeFilter = current.selectedTypeFilter,
+        )
+    }
+
+    fun selectTypeFilter(type: ClassSessionType?) {
+        val current = _uiState.value
+        _uiState.value = buildState(
+            selectedDate = current.selectedDate,
+            displayedAnchorDate = current.displayedAnchorDate,
+            calendarMode = current.calendarMode,
+            selectedGrade = current.selectedGrade,
+            selectedStatusFilter = current.selectedStatusFilter,
+            selectedTypeFilter = type,
         )
     }
 
@@ -188,6 +215,7 @@ class ScheduleViewModel(
             calendarMode = current.calendarMode,
             selectedGrade = null,
             selectedStatusFilter = ClassStatusFilter.ALL,
+            selectedTypeFilter = null,
         )
     }
 
@@ -197,8 +225,14 @@ class ScheduleViewModel(
         calendarMode: CalendarViewMode,
         selectedGrade: SecondaryGrade?,
         selectedStatusFilter: ClassStatusFilter,
+        selectedTypeFilter: ClassSessionType?,
     ): ScheduleUiState {
         val allSessions = scheduleRepository.sessions.value
+        val typeFiltered = if (selectedTypeFilter == null) {
+            allSessions
+        } else {
+            allSessions.filter { it.type == selectedTypeFilter }
+        }
         val visibleDays = when (calendarMode) {
             CalendarViewMode.WEEKLY -> CalendarCalculator.weekDaysContaining(displayedAnchorDate)
             CalendarViewMode.MONTHLY -> CalendarCalculator.monthGridDays(
@@ -214,17 +248,18 @@ class ScheduleViewModel(
             )
         }
         val totalOnDay = allSessions.count { it.date == selectedDate }
-        val filteredForDay = ScheduleFilterEngine.filterForDate(
-            sessions = allSessions,
-            date = selectedDate,
+        val filteredAll = ScheduleFilterEngine.filterSessions(
+            sessions = typeFiltered,
             gradeFilter = selectedGrade,
             statusFilter = selectedStatusFilter,
         )
+        val filteredForDay = filteredAll.filter { it.date == selectedDate }
         val indicatorsByDate = ScheduleFilterEngine.gradesByDate(
-            sessions = allSessions,
+            sessions = typeFiltered,
             gradeFilter = selectedGrade,
             statusFilter = selectedStatusFilter,
         )
+        val sessionsByDate = filteredAll.groupBy { it.date }
 
         return ScheduleUiState(
             today = today,
@@ -233,12 +268,15 @@ class ScheduleViewModel(
             calendarMode = calendarMode,
             selectedGrade = selectedGrade,
             selectedStatusFilter = selectedStatusFilter,
+            selectedTypeFilter = selectedTypeFilter,
             visibleDays = visibleDays,
             indicatorsByDate = indicatorsByDate,
+            sessionsByDate = sessionsByDate,
             selectedDaySessions = filteredForDay,
             totalSessionsOnSelectedDay = totalOnDay,
             headerTitle = headerTitle,
             selectedDateLabel = CalendarCalculator.formatFullArabicDate(selectedDate),
+            todaySubtitle = "${CalendarCalculator.formatArabicMonthYear(today.year, today.month)} • اليوم: ${CalendarCalculator.formatFullArabicDate(today)}",
         )
     }
 }

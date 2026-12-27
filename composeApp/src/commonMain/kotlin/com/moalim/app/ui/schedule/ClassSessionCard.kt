@@ -6,19 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,150 +30,132 @@ import androidx.compose.ui.unit.dp
 import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
 import com.moalim.app.domain.model.ClassSessionType
+import com.moalim.app.ui.components.StitchGradePill
+import com.moalim.app.ui.components.StitchNumericBadge
+import com.moalim.app.ui.components.StitchStatusPill
 import com.moalim.app.ui.theme.MoallemTheme
 
+/**
+ * Interactive Session Card matched 1:1 to Stitch `card-interactive-2`:
+ * top row with tinted grade pill + status/type pills, Cairo title, optional note,
+ * and bottom divider footer with time range & numeric student pill.
+ */
 @Composable
 fun ClassSessionCard(
     session: ClassSession,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gradeColor = session.grade.accentColor()
+    val isLive = session.status == ClassSessionStatus.LIVE
     val statusColors = statusBadgeColors(session.status, isDark = MoallemTheme.colors.isDark)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
         border = BorderStroke(
-            width = if (session.status == ClassSessionStatus.LIVE) 1.5.dp else 1.dp,
-            color = if (session.status == ClassSessionStatus.LIVE) {
-                MoallemTheme.colors.livePillContent.copy(alpha = 0.65f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
+            width = if (isLive) 2.dp else 1.dp,
+            color = if (isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         ),
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Vertical grade color indicator bar
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(gradeColor),
+            // Top Pills Row: Grade Pill + Type/Status Pills
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                StitchGradePill(grade = session.grade)
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    session.type.arabicLabel?.let { typeLabel ->
+                        val typeColors = typeBadgeColors(session.type, isDark = MoallemTheme.colors.isDark)
+                        StitchStatusPill(
+                            label = typeLabel,
+                            containerColor = typeColors.first,
+                            contentColor = typeColors.second,
+                        )
+                    }
+                    StitchStatusPill(
+                        label = session.status.arabicLabel,
+                        containerColor = statusColors.first,
+                        contentColor = statusColors.second,
+                        dotColor = if (isLive) MoallemTheme.colors.success else null,
+                    )
+                }
+            }
+
+            // Group Title
+            Text(
+                text = session.groupName,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            val secondaryNote = session.cancellationReason ?: session.topicNote
+            if (!secondaryNote.isNullOrBlank()) {
+                Text(
+                    text = secondaryNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (session.cancellationReason != null) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Footer Metadata Row: Time Range + Student Count Badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = session.groupName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = session.grade.arabicLabel,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = gradeColor,
-                        )
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        session.type.arabicLabel?.let { typeLabel ->
-                            val typeColors = typeBadgeColors(session.type, isDark = MoallemTheme.colors.isDark)
-                            SessionBadge(
-                                label = typeLabel,
-                                containerColor = typeColors.first,
-                                contentColor = typeColors.second,
-                                showPulseDot = false,
-                            )
-                        }
-                        SessionBadge(
-                            label = session.status.arabicLabel,
-                            containerColor = statusColors.first,
-                            contentColor = statusColors.second,
-                            showPulseDot = session.status == ClassSessionStatus.LIVE,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = session.timeRangeLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Schedule,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = session.timeRangeLabel,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.People,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = "${session.studentCount} طالب",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                val secondaryNote = session.cancellationReason ?: session.topicNote
-                if (!secondaryNote.isNullOrBlank()) {
-                    Text(
-                        text = secondaryNote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (session.cancellationReason != null) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Icon(
+                        imageVector = Icons.Outlined.People,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
                     )
+                    StitchNumericBadge(text = "${session.studentCount} طالب")
                 }
             }
         }
@@ -224,31 +203,31 @@ fun statusBadgeColors(
     ClassSessionStatus.LIVE -> if (isDark) {
         Color(0xFF064E3B) to Color(0xFF6EE7B7)
     } else {
-        Color(0xFFDCFCE7) to Color(0xFF166534)
+        Color(0xFFDCFCE7) to Color(0xFF14532D)
     }
 
     ClassSessionStatus.UPCOMING -> if (isDark) {
-        Color(0xFF1E3A5F) to Color(0xFF93C5FD)
+        Color(0xFF1E3A8A) to Color(0xFFDBEAFE)
     } else {
-        Color(0xFFDBEAFE) to Color(0xFF1D4ED8)
+        Color(0xFFEFF4FF) to Color(0xFF1E3A8A)
     }
 
     ClassSessionStatus.COMPLETED -> if (isDark) {
         Color(0xFF1E293B) to Color(0xFFCBD5E1)
     } else {
-        Color(0xFFE2E8F0) to Color(0xFF334155)
+        Color(0xFFF1F5F9) to Color(0xFF475569)
     }
 
     ClassSessionStatus.MISSED -> if (isDark) {
         Color(0xFF451A03) to Color(0xFFFCD34D)
     } else {
-        Color(0xFFFEF3C7) to Color(0xFF92400E)
+        Color(0xFFFEF3C7) to Color(0xFF78350F)
     }
 
     ClassSessionStatus.CANCELLED -> if (isDark) {
-        Color(0xFF450A0A) to Color(0xFFFECACA)
+        Color(0xFF7F1D1D) to Color(0xFFFEE2E2)
     } else {
-        Color(0xFFFEE2E2) to Color(0xFF991B1B)
+        Color(0xFFFEF2F2) to Color(0xFF991B1B)
     }
 }
 

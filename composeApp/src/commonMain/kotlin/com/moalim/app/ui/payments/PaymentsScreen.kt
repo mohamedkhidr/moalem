@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,8 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -36,18 +37,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.domain.model.PaymentStatus
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentRecord
 import com.moalim.app.ui.components.MoallemDropdown
-import com.moalim.app.ui.schedule.SessionBadge
-import com.moalim.app.ui.schedule.accentColor
+import com.moalim.app.ui.components.StitchGradePill
+import com.moalim.app.ui.components.StitchStatusPill
+import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.students.paymentBadgeColors
 import com.moalim.app.ui.theme.MoallemTheme
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Payments Screen matched 1:1 to Stitch (`node_13280962568165345432` & `node_9873648514883342771`):
+ * - 3 Stitch KPI Summary Cards (Collected with % pill, Pending, Overdue with alert border)
+ * - Month, Grade, Group, and Status multi-criteria filters
+ * - Clean table-style student payment list with one-tap Mark as Paid + receipt timestamp.
+ */
 @Composable
 fun PaymentsScreen(
     viewModel: PaymentsViewModel = koinViewModel(),
@@ -65,7 +74,7 @@ fun PaymentsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isDesktop = maxWidth >= 840.dp
+        val isDesktop = maxWidth >= 900.dp
 
         Column(
             modifier = Modifier
@@ -82,11 +91,11 @@ fun PaymentsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "المالية والاشتراكات",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "نسبة التحصيل: ${uiState.summary.collectionPercent}% لشهر ${uiState.selectedMonth}",
+                        text = "متابعة تحصيل شهر ${uiState.selectedMonth} والمدفوعات المتأخرة",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -103,30 +112,48 @@ fun PaymentsScreen(
                 }
             }
 
-            // Monthly KPI Summary Cards
+            // 3 Stitch KPI Summary Cards
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PaymentKpiCard(
-                    title = "المحصّل",
-                    amountEgp = uiState.summary.collectedEgp,
-                    subtitle = "${uiState.summary.paidCount} طالب",
-                    accent = MoallemTheme.colors.gradeTwo,
+                StitchPaymentKpiCard(
+                    title = "تحصيل الشهر (المحصّل)",
+                    amountText = "${uiState.summary.collectedEgp} ج.م",
+                    badgeText = "${uiState.summary.collectionPercent}% محصّل",
+                    badgeContainer = MoallemTheme.colors.successContainer,
+                    badgeContent = MoallemTheme.colors.onSuccessContainer,
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    iconBg = MoallemTheme.colors.successContainer,
+                    iconFg = MoallemTheme.colors.onSuccessContainer,
+                    amountColor = MaterialTheme.colorScheme.onSurface,
+                    isErrorBorder = false,
                     modifier = Modifier.weight(1f),
                 )
-                PaymentKpiCard(
+                StitchPaymentKpiCard(
                     title = "المعلق",
-                    amountEgp = uiState.summary.pendingEgp,
-                    subtitle = "${uiState.summary.pendingCount} طالب",
-                    accent = MoallemTheme.colors.gradeThree,
+                    amountText = "${uiState.summary.pendingEgp} ج.م",
+                    badgeText = "${uiState.summary.pendingCount} طالب",
+                    badgeContainer = MaterialTheme.colorScheme.primaryContainer,
+                    badgeContent = MaterialTheme.colorScheme.onPrimaryContainer,
+                    icon = Icons.Outlined.Today,
+                    iconBg = MaterialTheme.colorScheme.primaryContainer,
+                    iconFg = MaterialTheme.colorScheme.onPrimaryContainer,
+                    amountColor = MaterialTheme.colorScheme.onSurface,
+                    isErrorBorder = false,
                     modifier = Modifier.weight(1f),
                 )
-                PaymentKpiCard(
-                    title = "المتأخر",
-                    amountEgp = uiState.summary.overdueEgp,
-                    subtitle = "${uiState.summary.overdueCount} طالب",
-                    accent = MaterialTheme.colorScheme.error,
+                StitchPaymentKpiCard(
+                    title = "متأخرين عن الدفع",
+                    amountText = "${uiState.summary.overdueEgp} ج.م",
+                    badgeText = "${uiState.summary.overdueCount} طالب",
+                    badgeContainer = MaterialTheme.colorScheme.errorContainer,
+                    badgeContent = MaterialTheme.colorScheme.onErrorContainer,
+                    icon = Icons.Outlined.WarningAmber,
+                    iconBg = MoallemTheme.colors.warningContainer,
+                    iconFg = MoallemTheme.colors.onWarningContainer,
+                    amountColor = MaterialTheme.colorScheme.error,
+                    isErrorBorder = uiState.summary.overdueCount > 0,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -134,7 +161,8 @@ fun PaymentsScreen(
             uiState.lastActionFeedback?.let { feedback ->
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MoallemTheme.colors.livePillContainer,
+                    color = MoallemTheme.colors.successContainer,
+                    border = BorderStroke(1.dp, MoallemTheme.colors.success.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -145,41 +173,20 @@ fun PaymentsScreen(
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = MoallemTheme.colors.livePillContent,
+                            tint = MoallemTheme.colors.onSuccessContainer,
                             modifier = Modifier.size(18.dp),
                         )
                         Text(
                             text = feedback,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MoallemTheme.colors.livePillContent,
+                            color = MoallemTheme.colors.onSuccessContainer,
                         )
                     }
                 }
             }
 
-            // Grade filter chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PaymentFilterChip(
-                    label = "الكل",
-                    selected = uiState.selectedGrade == null,
-                    onClick = { viewModel.selectGrade(null) },
-                )
-                SecondaryGrade.entries.forEach { grade ->
-                    PaymentFilterChip(
-                        label = grade.arabicLabel,
-                        selected = uiState.selectedGrade == grade,
-                        onClick = { viewModel.selectGrade(grade) },
-                    )
-                }
-            }
-
-            // Group filter chips
-            if (uiState.availableGroups.isNotEmpty()) {
+            // Grade & Group Filter Chips
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -187,63 +194,97 @@ fun PaymentsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     PaymentFilterChip(
-                        label = "كل المجموعات",
-                        selected = uiState.selectedGroupId == null,
-                        onClick = { viewModel.selectGroup(null) },
+                        label = "الكل",
+                        selected = uiState.selectedGrade == null,
+                        onClick = { viewModel.selectGrade(null) },
                     )
-                    uiState.availableGroups.forEach { group ->
+                    SecondaryGrade.entries.forEach { grade ->
                         PaymentFilterChip(
-                            label = group.displayName,
-                            selected = uiState.selectedGroupId == group.id,
-                            onClick = { viewModel.selectGroup(group.id) },
+                            label = grade.shortArabicLabel(),
+                            selected = uiState.selectedGrade == grade,
+                            onClick = { viewModel.selectGrade(grade) },
                         )
+                    }
+                }
+
+                if (uiState.availableGroups.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PaymentFilterChip(
+                            label = "كل المجموعات",
+                            selected = uiState.selectedGroupId == null,
+                            onClick = { viewModel.selectGroup(null) },
+                        )
+                        uiState.availableGroups.forEach { group ->
+                            PaymentFilterChip(
+                                label = group.displayName,
+                                selected = uiState.selectedGroupId == group.id,
+                                onClick = { viewModel.selectGroup(group.id) },
+                            )
+                        }
                     }
                 }
             }
 
-            // Status filter chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Stitch Table Card with Segmented Status Tabs Header
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MoallemTheme.colors.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                PaymentFilterChip(
-                    label = "كل الحالات",
-                    selected = uiState.selectedPaymentStatus == null,
-                    onClick = { viewModel.selectPaymentStatus(null) },
-                )
-                PaymentStatus.entries.forEach { status ->
-                    PaymentFilterChip(
-                        label = status.arabicLabel,
-                        selected = uiState.selectedPaymentStatus == status,
-                        onClick = { viewModel.selectPaymentStatus(status) },
-                    )
-                }
-            }
-
-            if (uiState.filteredRecords.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MoallemTheme.colors.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "لا توجد سجلات مالية مطابقة للتصفية الحالية.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(24.dp),
-                    )
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    uiState.filteredRecords.forEach { student ->
-                        PaymentRowCard(
-                            student = student,
-                            groupName = uiState.groupNamesById[student.groupId].orEmpty(),
-                            onMarkPaid = { viewModel.markAsPaid(student.id) },
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StatusTabPill(
+                            label = "كل الحالات (${uiState.summary.paidCount + uiState.summary.pendingCount + uiState.summary.overdueCount})",
+                            selected = uiState.selectedPaymentStatus == null,
+                            onClick = { viewModel.selectPaymentStatus(null) },
                         )
+                        PaymentStatus.entries.forEach { status ->
+                            val count = when (status) {
+                                PaymentStatus.PAID -> uiState.summary.paidCount
+                                PaymentStatus.PENDING -> uiState.summary.pendingCount
+                                PaymentStatus.OVERDUE -> uiState.summary.overdueCount
+                            }
+                            StatusTabPill(
+                                label = "${status.arabicLabel} ($count)",
+                                selected = uiState.selectedPaymentStatus == status,
+                                onClick = { viewModel.selectPaymentStatus(status) },
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    if (uiState.filteredRecords.isEmpty()) {
+                        Text(
+                            text = "لا توجد سجلات مالية مطابقة للتصفية الحالية.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(24.dp),
+                        )
+                    } else {
+                        uiState.filteredRecords.forEachIndexed { index, student ->
+                            PaymentTableRow(
+                                student = student,
+                                groupName = uiState.groupNamesById[student.groupId].orEmpty(),
+                                onMarkPaid = { viewModel.markAsPaid(student.id) },
+                            )
+                            if (index < uiState.filteredRecords.lastIndex) {
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        }
                     }
                 }
             }
@@ -252,136 +293,176 @@ fun PaymentsScreen(
 }
 
 @Composable
-private fun PaymentKpiCard(
+private fun StitchPaymentKpiCard(
     title: String,
-    amountEgp: Int,
-    subtitle: String,
-    accent: Color,
+    amountText: String,
+    badgeText: String,
+    badgeContainer: Color,
+    badgeContent: Color,
+    icon: ImageVector,
+    iconBg: Color,
+    iconFg: Color,
+    amountColor: Color,
+    isErrorBorder: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(
+            1.dp,
+            if (isErrorBorder) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant,
+        ),
         modifier = modifier,
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isErrorBorder) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = amountText,
+                style = MaterialTheme.typography.headlineMedium,
+                color = amountColor,
             )
-            Text(
-                text = "$amountEgp ج.م",
-                style = MaterialTheme.typography.titleLarge,
-                color = accent,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            StitchStatusPill(
+                label = badgeText,
+                containerColor = badgeContainer,
+                contentColor = badgeContent,
             )
         }
     }
 }
 
 @Composable
-private fun PaymentRowCard(
+private fun PaymentTableRow(
     student: StudentRecord,
     groupName: String,
     onMarkPaid: () -> Unit,
 ) {
-    val gradeColor = student.grade.accentColor()
     val badgeColors = paymentBadgeColors(student.paymentStatus, isDark = MoallemTheme.colors.isDark)
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(gradeColor),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = student.fullName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                StitchGradePill(grade = student.grade)
+            }
+            Text(
+                text = groupName,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Text(
+                    text = "${student.monthlyFeeEgp} ج.م",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (student.paymentStatus == PaymentStatus.OVERDUE) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+                StitchStatusPill(
+                    label = student.paymentStatus.arabicLabel,
+                    containerColor = badgeColors.first,
+                    contentColor = badgeColors.second,
+                )
+            }
+            student.lastReceiptLabel?.let { receipt ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = student.fullName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = "${student.grade.arabicLabel} • $groupName",
-                        style = MaterialTheme.typography.bodySmall,
+                        text = receipt,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "${student.monthlyFeeEgp} ج.م",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        SessionBadge(
-                            label = student.paymentStatus.arabicLabel,
-                            containerColor = badgeColors.first,
-                            contentColor = badgeColors.second,
-                            showPulseDot = false,
-                        )
-                    }
-                    student.lastReceiptLabel?.let { receipt ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ReceiptLong,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = receipt,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-
-                if (student.paymentStatus != PaymentStatus.PAID) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = onMarkPaid,
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text("تسجيل الدفع", style = MaterialTheme.typography.labelMedium)
-                    }
                 }
             }
         }
+
+        if (student.paymentStatus != PaymentStatus.PAID) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onMarkPaid,
+                shape = RoundedCornerShape(10.dp),
+            ) {
+                Text("تسجيل الدفع", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusTabPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MoallemTheme.colors.surfaceContainerLow,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        )
     }
 }
 
@@ -393,11 +474,7 @@ private fun PaymentFilterChip(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = if (MoallemTheme.colors.isDark) 0.22f else 0.14f)
-        } else {
-            MoallemTheme.colors.surfaceContainerLow
-        },
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MoallemTheme.colors.surfaceContainerLow,
         border = BorderStroke(
             1.dp,
             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -409,7 +486,7 @@ private fun PaymentFilterChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
         )
     }

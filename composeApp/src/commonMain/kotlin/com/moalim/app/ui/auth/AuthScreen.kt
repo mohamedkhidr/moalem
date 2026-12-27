@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,24 +19,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,9 +44,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,17 +62,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.ui.onboarding.StitchThemePillButton
 import com.moalim.app.ui.theme.MoallemTheme
-import moalim.composeapp.generated.resources.Res
-import moalim.composeapp.generated.resources.app_name
-import moalim.composeapp.generated.resources.app_tagline
-import moalim.composeapp.generated.resources.auth_login
-import moalim.composeapp.generated.resources.auth_register
-import moalim.composeapp.generated.resources.toggle_theme_dark
-import moalim.composeapp.generated.resources.toggle_theme_light
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Auth Screen matched 1:1 to Stitch (`node_14716821935902650198` & `node_11024085970447022885`):
+ * Desktop 50/50 split (RTL Start: Auth Form Panel on `surfaceContainerLowest`, RTL End: Calm Product Showcase on `surfaceContainerLow`).
+ */
 @Composable
 fun AuthScreen(
     isDarkTheme: Boolean,
@@ -90,232 +92,129 @@ fun AuthScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        val isDesktop = maxWidth >= 840.dp
+        val isDesktop = maxWidth >= 900.dp
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = if (isDesktop) 40.dp else 20.dp, vertical = 16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.School,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Text(
-                        text = stringResource(Res.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                IconButton(onClick = onToggleTheme) {
-                    Icon(
-                        imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = stringResource(
-                            if (isDarkTheme) Res.string.toggle_theme_light else Res.string.toggle_theme_dark,
-                        ),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        if (isDesktop) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                // RTL Start Column: Form Panel
+                AuthFormColumn(
+                    uiState = uiState,
+                    isDarkTheme = isDarkTheme,
+                    onToggleTheme = onToggleTheme,
+                    viewModel = viewModel,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                // RTL End Column: Product Showcase
+                AuthShowcaseColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isDesktop) {
-                    Row(
-                        modifier = Modifier
-                            .widthIn(max = 1040.dp)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(28.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AuthBrandPanel(modifier = Modifier.weight(1f))
-                        AuthFormCard(
-                            uiState = uiState,
-                            viewModel = viewModel,
-                            modifier = Modifier.weight(1.1f),
-                        )
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = 480.dp)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        AuthFormCard(
-                            uiState = uiState,
-                            viewModel = viewModel,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AuthBrandPanel(modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Text(
-                text = "مرحبًا بك في مُعلّم",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(Res.string.app_tagline),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            AuthHighlightRow(
-                icon = Icons.Outlined.CalendarMonth,
-                accent = MoallemTheme.colors.gradeOne,
-                title = "الجدول الأسبوعي والمجموعات",
-                subtitle = "تنظيم الحصص الدورية والاستثنائية والتعويضية من شاشة واحدة.",
-            )
-            AuthHighlightRow(
-                icon = Icons.Outlined.QrCodeScanner,
-                accent = MoallemTheme.colors.gradeTwo,
-                title = "حضور فوري عبر QR",
-                subtitle = "تسجيل حضور الطلاب بسرعة ودقة مع تقارير فورية لكل حصة.",
-            )
-            AuthHighlightRow(
-                icon = Icons.Outlined.AccountBalanceWallet,
-                accent = MoallemTheme.colors.gradeThree,
-                title = "متابعة الاشتراكات الشهرية",
-                subtitle = "رؤية شاملة للمبالغ المحصّلة والمتأخرات دون تعقيد.",
+        } else {
+            AuthFormColumn(
+                uiState = uiState,
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme,
+                viewModel = viewModel,
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
 }
 
 @Composable
-private fun AuthHighlightRow(
-    icon: ImageVector,
-    accent: Color,
-    title: String,
-    subtitle: String,
-) {
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(accent.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AuthFormCard(
+private fun AuthFormColumn(
     uiState: AuthUiState,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     viewModel: AuthViewModel,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            AuthModeToggle(
-                selectedMode = uiState.mode,
-                onSelectMode = viewModel::switchMode,
-            )
+    var rememberMe by remember { mutableStateOf(true) }
 
+    Column(
+        modifier = modifier
+            .background(MoallemTheme.colors.surfaceContainerLowest)
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.School,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Text(
+                    text = "مُعلّم",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            StitchThemePillButton(
+                isDarkTheme = isDarkTheme,
+                onClick = onToggleTheme,
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .align(Alignment.CenterHorizontally)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = if (uiState.mode == AuthMode.LOGIN) {
-                        "تسجيل الدخول إلى حسابك"
-                    } else {
-                        "إنشاء حساب معلم جديد"
-                    },
-                    style = MaterialTheme.typography.headlineSmall,
+                    text = if (uiState.mode == AuthMode.LOGIN) "أهلاً بك من جديد" else "إنشاء حساب معلم جديد",
+                    style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = if (uiState.mode == AuthMode.LOGIN) {
-                        "أدخل رقم الهاتف أو البريد الإلكتروني وكلمة المرور للمتابعة."
+                        "سجّل دخولك لمتابعة حصصك وطلابك اليوم"
                     } else {
-                        "أكمل بياناتك للبدء فورًا في إدارة مجموعاتك وحصصك."
+                        "أنشئ حسابك ثم أكمل إدارة مادتك ومجموعاتك"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
+            AuthModeToggle(
+                selectedMode = uiState.mode,
+                onSelectMode = viewModel::switchMode,
+            )
+
             if (uiState.mode == AuthMode.REGISTER) {
                 MoallemTextField(
                     value = uiState.fullName,
                     onValueChange = viewModel::onFullNameChange,
-                    label = "الاسم الكامل",
+                    label = "الاسم الكامل للمعلم",
                     placeholder = "مثال: أ. كريم المنصور",
                     leadingIcon = Icons.Outlined.Person,
                     errorText = uiState.fullNameError,
@@ -337,7 +236,7 @@ private fun AuthFormCard(
                 value = uiState.identifier,
                 onValueChange = viewModel::onIdentifierChange,
                 label = "رقم الهاتف أو البريد الإلكتروني",
-                placeholder = "010xxxxxxxx أو teacher@example.com",
+                placeholder = "010xxxxxxxx أو name@email.com",
                 leadingIcon = Icons.Outlined.PhoneAndroid,
                 errorText = uiState.identifierError,
                 keyboardOptions = KeyboardOptions(
@@ -366,11 +265,7 @@ private fun AuthFormCard(
                             } else {
                                 Icons.Outlined.Visibility
                             },
-                            contentDescription = if (uiState.isPasswordVisible) {
-                                "إخفاء كلمة المرور"
-                            } else {
-                                "إظهار كلمة المرور"
-                            },
+                            contentDescription = if (uiState.isPasswordVisible) "إخفاء كلمة المرور" else "إظهار كلمة المرور",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -401,7 +296,23 @@ private fun AuthFormCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            if (uiState.mode == AuthMode.LOGIN) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.clickable { rememberMe = !rememberMe },
+                ) {
+                    Checkbox(
+                        checked = rememberMe,
+                        onCheckedChange = { rememberMe = it },
+                    )
+                    Text(
+                        text = "تذكرني على هذا الجهاز",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
             Button(
                 onClick = { viewModel.submit() },
@@ -411,10 +322,136 @@ private fun AuthFormCard(
                     .height(48.dp),
             ) {
                 Text(
-                    text = stringResource(
-                        if (uiState.mode == AuthMode.LOGIN) Res.string.auth_login else Res.string.auth_register,
-                    ),
+                    text = if (uiState.mode == AuthMode.LOGIN) "دخول إلى مساحة العمل" else "إنشاء الحساب والمتابعة",
                     style = MaterialTheme.typography.labelLarge,
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        Text(
+            text = "بياناتك محفوظة ومشفرة بالكامل",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun AuthShowcaseColumn(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .background(MoallemTheme.colors.surfaceContainerLow)
+            .padding(40.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                    Text(
+                        text = "كل أدوات المعلم في مكان واحد",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "ودّع الجداول الورقية والفوضى اليومية",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "خطوات إعداد بسيطة تستغرق أقل من دقيقتين لتجهيز مادتك ومراحلك ومجموعاتك.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            ShowcaseFeatureCard(
+                icon = Icons.Outlined.CalendarMonth,
+                iconContainer = MoallemTheme.colors.gradeOneContainer,
+                iconTint = MoallemTheme.colors.onGradeOneContainer,
+                title = "جدول مرن للحصص الأساسية والتعويضية",
+                subtitle = "عرض شهري وأسبوعي ويومي مع إمكانية متابعة كل مرحلة بوضوح.",
+            )
+
+            ShowcaseFeatureCard(
+                icon = Icons.AutoMirrored.Outlined.FactCheck,
+                iconContainer = MoallemTheme.colors.gradeTwoContainer,
+                iconTint = MoallemTheme.colors.onGradeTwoContainer,
+                title = "تحضير فوري ودرجات التقييم",
+                subtitle = "سجّل حضور الطلاب وتنبيهات الدفع بنقرة واحدة أثناء الحصة.",
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShowcaseFeatureCard(
+    icon: ImageVector,
+    iconContainer: Color,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MoallemTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(iconContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -439,13 +476,13 @@ private fun AuthModeToggle(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             AuthModeTab(
-                label = stringResource(Res.string.auth_login),
+                label = "تسجيل الدخول",
                 selected = selectedMode == AuthMode.LOGIN,
                 onClick = { onSelectMode(AuthMode.LOGIN) },
                 modifier = Modifier.weight(1f),
             )
             AuthModeTab(
-                label = stringResource(Res.string.auth_register),
+                label = "إنشاء حساب جديد",
                 selected = selectedMode == AuthMode.REGISTER,
                 onClick = { onSelectMode(AuthMode.REGISTER) },
                 modifier = Modifier.weight(1f),
@@ -462,21 +499,22 @@ private fun AuthModeTab(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(9.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) MoallemTheme.colors.surfaceContainerLowest else Color.Transparent,
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
         modifier = modifier
-            .clip(RoundedCornerShape(9.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
     ) {
         Box(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
+            modifier = Modifier.padding(vertical = 9.dp, horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) {
-                    MaterialTheme.colorScheme.onPrimary
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -520,11 +558,7 @@ private fun MoallemTextField(
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = if (isError) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    tint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
             trailingIcon = trailingIcon,

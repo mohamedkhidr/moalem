@@ -2,32 +2,38 @@ package com.moalim.app.ui.onboarding
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,16 +47,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.moalim.app.ui.theme.MoallemTheme
 import kotlinx.coroutines.delay
-import moalim.composeapp.generated.resources.Res
-import moalim.composeapp.generated.resources.action_continue
-import moalim.composeapp.generated.resources.app_name
-import moalim.composeapp.generated.resources.app_tagline
-import moalim.composeapp.generated.resources.toggle_theme_dark
-import moalim.composeapp.generated.resources.toggle_theme_light
-import org.jetbrains.compose.resources.stringResource
 
-private const val SPLASH_AUTO_REDIRECT_DELAY_MS = 1200L
+private const val SPLASH_AUTO_REDIRECT_DELAY_MS = 1400L
 
+/**
+ * Splash Screen matched 1:1 to Stitch (`node_17756530793788192701` & `node_1629829199379776373`).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SplashScreen(
     isDarkTheme: Boolean,
@@ -67,40 +70,64 @@ fun SplashScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
-            .padding(24.dp),
+            .navigationBarsPadding(),
     ) {
         val isDesktop = maxWidth >= 840.dp
 
-        IconButton(
-            onClick = onToggleTheme,
-            modifier = Modifier.align(Alignment.TopEnd),
-        ) {
-            Icon(
-                imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                contentDescription = stringResource(
-                    if (isDarkTheme) Res.string.toggle_theme_light else Res.string.toggle_theme_dark,
-                ),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MoallemTheme.colors.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        Column(
             modifier = Modifier
-                .align(Alignment.Center)
-                .widthIn(max = if (isDesktop) 560.dp else 440.dp)
-                .fillMaxWidth(),
+                .fillMaxSize()
+                .padding(horizontal = if (isDesktop) 32.dp else 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
+            // Top Utility Bar (Status pill + Labeled Theme Toggle)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MoallemTheme.colors.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MoallemTheme.colors.success),
+                        )
+                        Text(
+                            text = "الإصدار 2.4 • جاهز للعمل",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                StitchThemePillButton(
+                    isDarkTheme = isDarkTheme,
+                    onClick = onToggleTheme,
+                )
+            }
+
+            // Centerpiece Brand & Value Prop
             Column(
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 36.dp),
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(72.dp)
+                        .size(80.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center,
@@ -109,65 +136,138 @@ fun SplashScreen(
                         imageVector = Icons.Outlined.School,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(42.dp),
                     )
                 }
 
-                Text(
-                    text = stringResource(Res.string.app_name),
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "مُعلّم — نظام إدارة الدروس والمجموعات",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = "مساعدك اليومي لتنظيم جدول الحصص، متابعة حضور الطلاب، وإدارة الاشتراكات المالية بوضوح وهدوء تام.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(max = 500.dp),
+                    )
+                }
 
-                Text(
-                    text = stringResource(Res.string.app_tagline),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+                // Grade Pillars Preview
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SplashPillarChip(
+                        label = "جدول الحصص الذكي",
+                        icon = Icons.Outlined.CalendarMonth,
+                        accent = MoallemTheme.colors.gradeOne,
+                    )
+                    SplashPillarChip(
+                        label = "تحضير سريع للطلاب",
+                        icon = Icons.AutoMirrored.Outlined.FactCheck,
+                        accent = MoallemTheme.colors.gradeTwo,
+                    )
+                    SplashPillarChip(
+                        label = "متابعة المدفوعات",
+                        icon = Icons.Outlined.Payments,
+                        accent = MoallemTheme.colors.gradeThree,
+                    )
+                }
 
-                if (isDesktop) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                // Horizontal Progress Bar
+                Column(
+                    modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(MoallemTheme.colors.surfaceContainer),
                     ) {
-                        SplashFeaturePill(
-                            label = "الجدول الأسبوعي",
-                            icon = Icons.Outlined.CalendarMonth,
-                            accent = MoallemTheme.colors.gradeOne,
-                            modifier = Modifier.weight(1f),
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.75f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
                         )
-                        SplashFeaturePill(
-                            label = "حضور بـ QR",
-                            icon = Icons.Outlined.QrCodeScanner,
-                            accent = MoallemTheme.colors.gradeTwo,
-                            modifier = Modifier.weight(1f),
-                        )
-                        SplashFeaturePill(
-                            label = "المالية",
-                            icon = Icons.Outlined.AccountBalanceWallet,
-                            accent = MoallemTheme.colors.gradeThree,
-                            modifier = Modifier.weight(1f),
+                    }
+                    Text(
+                        text = "جاري تهيئة مساحة العمل...",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                // Primary Action Buttons
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Button(
+                        onClick = onContinue,
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = "تسجيل الدخول / إنشاء حساب",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onContinue,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Text(
+                            text = "بدء الإعداد السريع",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                CircularProgressIndicator(
-                    modifier = Modifier.size(28.dp),
-                    strokeWidth = 2.5.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-
-                Button(
-                    onClick = onContinue,
-                    shape = RoundedCornerShape(12.dp),
+            // Footer
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(Res.string.action_continue),
-                        style = MaterialTheme.typography.labelLarge,
+                        text = "مُصمم خصيصاً للمعلمين المستقلين في العالم العربي",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "المتابعة الآن",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClick = onContinue),
                     )
                 }
             }
@@ -176,22 +276,54 @@ fun SplashScreen(
 }
 
 @Composable
-private fun SplashFeaturePill(
-    label: String,
-    icon: ImageVector,
-    accent: Color,
+internal fun StitchThemePillButton(
+    isDarkTheme: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MoallemTheme.colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-        modifier = modifier,
+        color = MoallemTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = if (isDarkTheme) "الوضع النهاري" else "الوضع الليلي",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SplashPillarChip(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MoallemTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
                 imageVector = icon,
@@ -203,7 +335,6 @@ private fun SplashFeaturePill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
             )
         }
     }

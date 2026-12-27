@@ -1,6 +1,7 @@
 package com.moalim.app.ui.statistics
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,23 +18,51 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.HowToReg
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.ui.components.StitchSegmentedTabs
+import com.moalim.app.ui.components.containerColors
+import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.schedule.accentColor
 import com.moalim.app.ui.theme.MoallemTheme
 import org.koin.compose.viewmodel.koinViewModel
 
+private enum class StatsPeriod(val arabicLabel: String) {
+    WEEK("هذا الأسبوع"),
+    MONTH("هذا الشهر"),
+    TERM("الفصل الدراسي"),
+}
+
+/**
+ * Statistics & Reports Dashboard matched 1:1 to Stitch (`node_8445094955758067231` & `node_5672084680423228131`):
+ * - Period Switcher (`هذا الأسبوع` / `هذا الشهر` / `الفصل الدراسي`)
+ * - 4 Stitch KPI Cards with tinted icon tiles
+ * - 12-Col Row 1: Revenue by Grade/Group Bars + 3-Segment Grade Distribution Canvas Donut Chart
+ * - 12-Col Row 2: Group Revenue Performance Bars + Stacked Horizontal Class Status Breakdown Card
+ */
 @Composable
 fun StatisticsScreen(
     viewModel: StatisticsViewModel = koinViewModel(),
@@ -43,6 +72,7 @@ fun StatisticsScreen(
     val attendance by viewModel.attendanceSource.collectAsStateWithLifecycle()
     val groups by viewModel.groupsSource.collectAsStateWithLifecycle()
     val students by viewModel.studentsSource.collectAsStateWithLifecycle()
+    var selectedPeriod by remember { mutableStateOf(StatsPeriod.MONTH) }
 
     LaunchedEffect(sessions, attendance, groups, students) {
         viewModel.refresh()
@@ -53,7 +83,7 @@ fun StatisticsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isDesktop = maxWidth >= 840.dp
+        val isDesktop = maxWidth >= 900.dp
 
         Column(
             modifier = Modifier
@@ -62,51 +92,84 @@ fun StatisticsScreen(
                 .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "الإحصائيات والتقارير",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "مؤشرات حية للحضور والإيرادات وإتمام الحصص عبر جميع الصفوف",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Header & Period Switcher
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "الإحصائيات والتقارير",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "تحليل الحضور والتحصيل والأداء الدراسي • ${selectedPeriod.arabicLabel}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (isDesktop) {
+                    StitchSegmentedTabs(
+                        options = StatsPeriod.entries,
+                        selected = selectedPeriod,
+                        label = { it.arabicLabel },
+                        onSelect = { selectedPeriod = it },
+                    )
+                }
+            }
+
+            if (!isDesktop) {
+                StitchSegmentedTabs(
+                    options = StatsPeriod.entries,
+                    selected = selectedPeriod,
+                    label = { it.arabicLabel },
+                    onSelect = { selectedPeriod = it },
                 )
             }
 
-            // KPI Summary Strip
+            // Top 4 Stitch KPI Cards
             if (isDesktop) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    StatKpiCard(
+                    StitchStatKpiCard(
                         title = "نسبة الحضور العامة",
                         value = "${uiState.overallAttendancePercent}%",
-                        subtitle = "من الحصص المكتملة والجارية",
-                        accent = MaterialTheme.colorScheme.primary,
+                        subtitle = "من الحصص المسجّلة",
+                        icon = Icons.Outlined.HowToReg,
+                        iconBg = MoallemTheme.colors.successContainer,
+                        iconFg = MoallemTheme.colors.onSuccessContainer,
                         modifier = Modifier.weight(1f),
                     )
-                    StatKpiCard(
-                        title = "الإيرادات المحصّلة",
+                    StitchStatKpiCard(
+                        title = "إجمالي التحصيل",
                         value = "${uiState.totalCollectedEgp} ج.م",
-                        subtitle = "من أصل ${uiState.totalExpectedEgp} ج.م (${uiState.collectionPercent}%)",
-                        accent = MoallemTheme.colors.gradeTwo,
+                        subtitle = "${uiState.collectionPercent}% محصّل",
+                        icon = Icons.Outlined.AccountBalanceWallet,
+                        iconBg = MaterialTheme.colorScheme.primaryContainer,
+                        iconFg = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f),
                     )
-                    StatKpiCard(
-                        title = "معدل إتمام الحصص",
-                        value = "${uiState.classOutcome.completionPercent}%",
-                        subtitle = "${uiState.classOutcome.completedCount} مكتملة من ${uiState.classOutcome.totalCount}",
-                        accent = MoallemTheme.colors.gradeThree,
+                    StitchStatKpiCard(
+                        title = "الحصص التي تمت",
+                        value = "${uiState.classOutcome.completedCount}",
+                        subtitle = "من أصل ${uiState.classOutcome.totalCount} حصة",
+                        icon = Icons.Outlined.EventAvailable,
+                        iconBg = MoallemTheme.colors.gradeThreeContainer,
+                        iconFg = MoallemTheme.colors.onGradeThreeContainer,
                         modifier = Modifier.weight(1f),
                     )
-                    StatKpiCard(
+                    StitchStatKpiCard(
                         title = "إجمالي الطلاب",
                         value = "${uiState.totalStudents}",
-                        subtitle = "موزعين على ${uiState.activeGroupsCount} مجموعات",
-                        accent = MoallemTheme.colors.gradeOne,
+                        subtitle = "على ${uiState.activeGroupsCount} مجموعات",
+                        icon = Icons.Outlined.Groups,
+                        iconBg = MoallemTheme.colors.gradeOneContainer,
+                        iconFg = MoallemTheme.colors.onGradeOneContainer,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -116,18 +179,22 @@ fun StatisticsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        StatKpiCard(
+                        StitchStatKpiCard(
                             title = "نسبة الحضور",
                             value = "${uiState.overallAttendancePercent}%",
-                            subtitle = "معدل الحضور الفعلي",
-                            accent = MaterialTheme.colorScheme.primary,
+                            subtitle = "معدل الحضور",
+                            icon = Icons.Outlined.HowToReg,
+                            iconBg = MoallemTheme.colors.successContainer,
+                            iconFg = MoallemTheme.colors.onSuccessContainer,
                             modifier = Modifier.weight(1f),
                         )
-                        StatKpiCard(
-                            title = "الإيرادات المحصّلة",
+                        StitchStatKpiCard(
+                            title = "إجمالي التحصيل",
                             value = "${uiState.totalCollectedEgp} ج.م",
-                            subtitle = "${uiState.collectionPercent}% من الإجمالي",
-                            accent = MoallemTheme.colors.gradeTwo,
+                            subtitle = "${uiState.collectionPercent}% محصّل",
+                            icon = Icons.Outlined.AccountBalanceWallet,
+                            iconBg = MaterialTheme.colorScheme.primaryContainer,
+                            iconFg = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -135,62 +202,95 @@ fun StatisticsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        StatKpiCard(
-                            title = "إتمام الحصص",
-                            value = "${uiState.classOutcome.completionPercent}%",
-                            subtitle = "${uiState.classOutcome.completedCount} / ${uiState.classOutcome.totalCount} حصة",
-                            accent = MoallemTheme.colors.gradeThree,
+                        StitchStatKpiCard(
+                            title = "الحصص المكتملة",
+                            value = "${uiState.classOutcome.completedCount}",
+                            subtitle = "من ${uiState.classOutcome.totalCount} حصة",
+                            icon = Icons.Outlined.EventAvailable,
+                            iconBg = MoallemTheme.colors.gradeThreeContainer,
+                            iconFg = MoallemTheme.colors.onGradeThreeContainer,
                             modifier = Modifier.weight(1f),
                         )
-                        StatKpiCard(
+                        StitchStatKpiCard(
                             title = "إجمالي الطلاب",
                             value = "${uiState.totalStudents}",
-                            subtitle = "${uiState.activeGroupsCount} مجموعات نشطة",
-                            accent = MoallemTheme.colors.gradeOne,
+                            subtitle = "${uiState.activeGroupsCount} مجموعات",
+                            icon = Icons.Outlined.Groups,
+                            iconBg = MoallemTheme.colors.gradeOneContainer,
+                            iconFg = MoallemTheme.colors.onGradeOneContainer,
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
             }
 
+            // Row 1 Diagrams: Revenue by Grade + Grade Distribution Donut
             if (isDesktop) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    AttendanceTrendsCard(
+                    RevenueByGradeCard(
                         gradeAnalytics = uiState.gradeAnalytics,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(7f),
                     )
-                    ClassCompletionCard(
-                        outcome = uiState.classOutcome,
-                        modifier = Modifier.weight(1f),
+                    GradeDistributionDonutCard(
+                        totalStudents = uiState.totalStudents,
+                        gradeAnalytics = uiState.gradeAnalytics,
+                        modifier = Modifier.weight(5f),
                     )
                 }
             } else {
-                AttendanceTrendsCard(
+                GradeDistributionDonutCard(
+                    totalStudents = uiState.totalStudents,
                     gradeAnalytics = uiState.gradeAnalytics,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                ClassCompletionCard(
-                    outcome = uiState.classOutcome,
+                RevenueByGradeCard(
+                    gradeAnalytics = uiState.gradeAnalytics,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            RevenueByGradeCard(gradeAnalytics = uiState.gradeAnalytics)
-            RevenueByGroupCard(groupRevenues = uiState.groupRevenues)
+            // Row 2 Diagrams: Group Revenue Bars + Stacked Class Outcome Card
+            if (isDesktop) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    RevenueByGroupCard(
+                        groupRevenues = uiState.groupRevenues,
+                        modifier = Modifier.weight(7f),
+                    )
+                    StackedClassOutcomeCard(
+                        outcome = uiState.classOutcome,
+                        modifier = Modifier.weight(5f),
+                    )
+                }
+            } else {
+                StackedClassOutcomeCard(
+                    outcome = uiState.classOutcome,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                RevenueByGroupCard(
+                    groupRevenues = uiState.groupRevenues,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun StatKpiCard(
+private fun StitchStatKpiCard(
     title: String,
     value: String,
     subtitle: String,
-    accent: Color,
+    icon: ImageVector,
+    iconBg: Color,
+    iconFg: Color,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -200,18 +300,38 @@ private fun StatKpiCard(
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
             Text(
                 text = value,
-                style = MaterialTheme.typography.headlineSmall,
-                color = accent,
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,
@@ -223,7 +343,319 @@ private fun StatKpiCard(
 }
 
 @Composable
-private fun AttendanceTrendsCard(
+private fun GradeDistributionDonutCard(
+    totalStudents: Int,
+    gradeAnalytics: List<GradeAnalytics>,
+    modifier: Modifier = Modifier,
+) {
+    val trackColor = MoallemTheme.colors.surfaceContainerLow
+    val gradeColors = gradeAnalytics.map { it.grade.accentColor() }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MoallemTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "توزيع الطلاب والحضور حسب المرحلة",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "إجمالي $totalStudents طالب موزعين على 3 مراحل دراسية",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    modifier = Modifier.size(124.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val stroke = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Butt)
+                        drawArc(
+                            color = trackColor,
+                            startAngle = 0f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            style = stroke,
+                        )
+                        val total = totalStudents.coerceAtLeast(1).toFloat()
+                        var startAngle = -90f
+                        gradeAnalytics.forEachIndexed { idx, metric ->
+                            val sweep = (metric.studentCount / total) * 360f
+                            if (sweep > 0f) {
+                                drawArc(
+                                    color = gradeColors[idx],
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    style = stroke,
+                                )
+                                startAngle += sweep
+                            }
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = totalStudents.toString(),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "طالب",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    gradeAnalytics.forEach { metric ->
+                        val (bg, fg, dot) = metric.grade.containerColors()
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = bg,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(dot),
+                                    )
+                                    Text(
+                                        text = metric.grade.shortArabicLabel(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = fg,
+                                    )
+                                }
+                                Text(
+                                    text = "${metric.studentCount} (${metric.attendancePercent}%)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = fg,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StackedClassOutcomeCard(
+    outcome: ClassOutcomeBreakdown,
+    modifier: Modifier = Modifier,
+) {
+    val total = outcome.totalCount.coerceAtLeast(1)
+    val upcomingAndLive = outcome.upcomingCount + outcome.liveCount
+    val completedFraction = outcome.completedCount.toFloat() / total
+    val upcomingFraction = upcomingAndLive.toFloat() / total
+    val missedFraction = outcome.missedCount.toFloat() / total
+    val cancelledFraction = outcome.cancelledCount.toFloat() / total
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MoallemTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "ملخص حالات الحصص",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "إجمالي ${outcome.totalCount} حصة في الجدول الأسبوعي الحالي",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // Stitch Stacked Horizontal Multi-Segment Bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(16.dp)
+                    .clip(CircleShape)
+                    .background(MoallemTheme.colors.surfaceContainerLow),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (completedFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(completedFraction)
+                            .fillMaxHeight()
+                            .background(MoallemTheme.colors.success),
+                    )
+                }
+                if (upcomingFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(upcomingFraction)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+                if (missedFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(missedFraction)
+                            .fillMaxHeight()
+                            .background(MoallemTheme.colors.warning),
+                    )
+                }
+                if (cancelledFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .weight(cancelledFraction)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.error),
+                    )
+                }
+            }
+
+            // 2x2 Status Tiles
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutcomeMiniTile(
+                        label = "تمت",
+                        count = outcome.completedCount,
+                        bg = MoallemTheme.colors.successContainer,
+                        fg = MoallemTheme.colors.onSuccessContainer,
+                        dot = MoallemTheme.colors.success,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutcomeMiniTile(
+                        label = "قادمة / جارية",
+                        count = upcomingAndLive,
+                        bg = MaterialTheme.colorScheme.primaryContainer,
+                        fg = MaterialTheme.colorScheme.onPrimaryContainer,
+                        dot = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutcomeMiniTile(
+                        label = "فائتة",
+                        count = outcome.missedCount,
+                        bg = MoallemTheme.colors.warningContainer,
+                        fg = MoallemTheme.colors.onWarningContainer,
+                        dot = MoallemTheme.colors.warning,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutcomeMiniTile(
+                        label = "ملغاة",
+                        count = outcome.cancelledCount,
+                        bg = MaterialTheme.colorScheme.errorContainer,
+                        fg = MaterialTheme.colorScheme.onErrorContainer,
+                        dot = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MoallemTheme.colors.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "معدل إتمام الحصص",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "${outcome.completionPercent}%",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MoallemTheme.colors.success,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OutcomeMiniTile(
+    label: String,
+    count: Int,
+    bg: Color,
+    fg: Color,
+    dot: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = bg,
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dot),
+                )
+                Text(text = label, style = MaterialTheme.typography.labelMedium, color = fg)
+            }
+            Text(text = count.toString(), style = MaterialTheme.typography.titleMedium, color = fg)
+        }
+    }
+}
+
+@Composable
+private fun RevenueByGradeCard(
     gradeAnalytics: List<GradeAnalytics>,
     modifier: Modifier = Modifier,
 ) {
@@ -234,23 +666,23 @@ private fun AttendanceTrendsCard(
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "مؤشرات الحضور حسب الصف",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "تحصيل الاشتراكات حسب الصف الدراسي",
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "نسبة الطلاب الحاضرين والمتأخرين في الحصص المسجّلة",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "مقارنة المبالغ المحصّلة بالمستهدف لكل مرحلة",
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            gradeAnalytics.forEach { metric ->
+            gradeAnalytics.forEachIndexed { index, metric ->
                 val accent = metric.grade.accentColor()
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -264,149 +696,16 @@ private fun AttendanceTrendsCard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(10.dp)
+                                    .size(9.dp)
                                     .clip(CircleShape)
                                     .background(accent),
                             )
                             Text(
-                                text = metric.grade.arabicLabel,
+                                text = "${metric.grade.arabicLabel} (${metric.studentCount} طالب)",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        Text(
-                            text = "${metric.attendancePercent}%",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = accent,
-                        )
-                    }
-                    MetricProgressBar(
-                        progress = metric.attendancePercent / 100f,
-                        barColor = accent,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClassCompletionCard(
-    outcome: ClassOutcomeBreakdown,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "إتمام الحصص مقابل الفائتة والملغاة",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "توزيع حالات الحصص في الجدول الأسبوعي الحالي",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            val total = outcome.totalCount.coerceAtLeast(1)
-            val upcomingAndLive = outcome.upcomingCount + outcome.liveCount
-
-            OutcomeMetricRow(
-                label = "حصص مكتملة",
-                count = outcome.completedCount,
-                percent = outcome.completionPercent,
-                color = MoallemTheme.colors.gradeTwo,
-            )
-            OutcomeMetricRow(
-                label = "قادمة وجارية الآن",
-                count = upcomingAndLive,
-                percent = (upcomingAndLive * 100) / total,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            OutcomeMetricRow(
-                label = "فائتة / ملغاة (${outcome.missedCount} فائتة • ${outcome.cancelledCount} ملغاة)",
-                count = outcome.missedOrCancelledCount,
-                percent = outcome.missedOrCancelledPercent,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-    }
-}
-
-@Composable
-private fun OutcomeMetricRow(
-    label: String,
-    count: Int,
-    percent: Int,
-    color: Color,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "$count حصة ($percent%)",
-                style = MaterialTheme.typography.labelLarge,
-                color = color,
-            )
-        }
-        MetricProgressBar(
-            progress = percent / 100f,
-            barColor = color,
-        )
-    }
-}
-
-@Composable
-private fun RevenueByGradeCard(
-    gradeAnalytics: List<GradeAnalytics>,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(
-                text = "توزيع الإيرادات حسب الصف الدراسي",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            gradeAnalytics.forEachIndexed { index, metric ->
-                val accent = metric.grade.accentColor()
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "${metric.grade.arabicLabel} (${metric.studentCount} طالب)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
                         Text(
                             text = "${metric.collectedEgp} / ${metric.expectedEgp} ج.م (${metric.collectionPercent}%)",
                             style = MaterialTheme.typography.labelLarge,
@@ -429,20 +728,21 @@ private fun RevenueByGradeCard(
 @Composable
 private fun RevenueByGroupCard(
     groupRevenues: List<GroupRevenueItem>,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "الإيرادات حسب المجموعة",
-                style = MaterialTheme.typography.titleMedium,
+                text = "أداء وإيرادات المجموعات",
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
@@ -458,13 +758,24 @@ private fun RevenueByGroupCard(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(accent),
+                                )
+                                Text(
+                                    text = item.groupName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
                             Text(
-                                text = item.groupName,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "${item.grade.arabicLabel} • ${item.studentCount} طالب",
+                                text = "${item.grade.shortArabicLabel()} • ${item.studentCount} طالب",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -497,8 +808,8 @@ private fun MetricProgressBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(9.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .height(10.dp)
+            .clip(CircleShape)
             .background(MoallemTheme.colors.surfaceContainerLow),
     ) {
         if (clamped > 0f) {
@@ -506,7 +817,7 @@ private fun MetricProgressBar(
                 modifier = Modifier
                     .fillMaxWidth(clamped)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(CircleShape)
                     .background(barColor),
             )
         }

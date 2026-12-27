@@ -15,6 +15,10 @@ import moalim.composeapp.generated.resources.ibm_plex_sans_arabic_regular
 import moalim.composeapp.generated.resources.ibm_plex_sans_arabic_semibold
 import org.jetbrains.compose.resources.Font
 
+/**
+ * Typography scale matched to Stitch "مُعلّم — Design System":
+ * Cairo (600, 700) for display/headline/title + IBM Plex Sans Arabic (400, 500, 600) for body/label.
+ */
 @Composable
 fun rememberMoallemTypography(): Typography {
     val cairoSemiBold = Font(Res.font.cairo_semibold, FontWeight.SemiBold)
@@ -28,27 +32,33 @@ fun rememberMoallemTypography(): Typography {
         val bodyFontFamily = FontFamily(ibmRegular, ibmMedium, ibmSemiBold)
 
         Typography(
-            displaySmall = TextStyle(
+            displayLarge = TextStyle(
                 fontFamily = headlineFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                lineHeight = 40.sp,
+                fontSize = 36.sp,
+                lineHeight = 44.sp,
             ),
-            headlineLarge = TextStyle(
+            displaySmall = TextStyle(
                 fontFamily = headlineFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 28.sp,
                 lineHeight = 36.sp,
             ),
-            headlineMedium = TextStyle(
+            headlineLarge = TextStyle(
                 fontFamily = headlineFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 24.sp,
                 lineHeight = 32.sp,
             ),
+            headlineMedium = TextStyle(
+                fontFamily = headlineFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                lineHeight = 30.sp,
+            ),
             headlineSmall = TextStyle(
                 fontFamily = headlineFontFamily,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
                 lineHeight = 28.sp,
             ),
@@ -61,8 +71,8 @@ fun rememberMoallemTypography(): Typography {
             titleMedium = TextStyle(
                 fontFamily = headlineFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 16.sp,
-                lineHeight = 24.sp,
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
             ),
             titleSmall = TextStyle(
                 fontFamily = bodyFontFamily,
@@ -80,7 +90,7 @@ fun rememberMoallemTypography(): Typography {
                 fontFamily = bodyFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 14.sp,
-                lineHeight = 20.sp,
+                lineHeight = 22.sp,
             ),
             bodySmall = TextStyle(
                 fontFamily = bodyFontFamily,
@@ -96,15 +106,15 @@ fun rememberMoallemTypography(): Typography {
             ),
             labelMedium = TextStyle(
                 fontFamily = bodyFontFamily,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
             ),
             labelSmall = TextStyle(
                 fontFamily = bodyFontFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
+                fontSize = 12.sp,
+                lineHeight = 14.sp,
             ),
         )
     }

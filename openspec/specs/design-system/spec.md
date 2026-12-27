@@ -43,7 +43,7 @@ The design system SHALL provide the exact Moallem color palette for Dark mode, L
 #### Scenario: Light mode color tokens applied
 - **GIVEN** Light mode is active
 - **WHEN** screens and surfaces are rendered
-- **THEN** the background uses `#F6F8FB`, primary accent uses `#2563EB`, primary text uses `#0F172A`, and secondary text uses `#475569`
+- **THEN** the background uses `#F7F8FA`, primary accent uses `#0037B0`, primary text uses `#0F172A`, and secondary text uses `#475569`
 
 #### Scenario: Grade accent tokens available in both themes
 - **GIVEN** either Dark or Light mode is active

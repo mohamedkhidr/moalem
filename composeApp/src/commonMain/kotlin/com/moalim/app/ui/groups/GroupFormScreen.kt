@@ -3,8 +3,8 @@ package com.moalim.app.ui.groups
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,16 +13,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -34,11 +37,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.schedule.CalendarCalculator
 import com.moalim.app.ui.components.MoallemDropdown
+import com.moalim.app.ui.components.StitchStatusPill
+import com.moalim.app.ui.components.containerColors
+import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.theme.MoallemTheme
 import kotlinx.datetime.DayOfWeek
 
@@ -53,8 +60,16 @@ private val ORDERED_DAYS_SAT_TO_FRI = listOf(
 )
 
 private val START_TIME_OPTIONS = listOf("10:00 ص", "02:00 م", "03:30 م", "04:00 م", "05:00 م", "06:00 م", "07:30 م")
-private val DURATION_OPTIONS = listOf(60, 90, 120)
+private val DURATION_CHIPS = listOf(60 to "ساعة", 90 to "1.5 س", 120 to "ساعتان")
 
+/**
+ * Add / Edit Group Form matched 1:1 to Stitch (`node_3857531562202417758` & `node_14289134548234369334`):
+ * - Optional Group Name
+ * - 3-button colored Grade selector
+ * - 7-day Sat–Fri grid (including Friday)
+ * - Grouped Time & Quick Duration card
+ * - Strictly NO Room/Hall and NO Max Capacity fields.
+ */
 @Composable
 fun GroupFormScreen(
     viewModel: GroupFormViewModel,
@@ -71,109 +86,178 @@ fun GroupFormScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.TopCenter,
     ) {
         val isDesktop = maxWidth >= 840.dp
 
         Column(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .widthIn(max = if (isDesktop) 780.dp else 640.dp)
+                .widthIn(max = if (isDesktop) 740.dp else 640.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 16.dp),
+                .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "رجوع",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Text(
-                    text = if (uiState.isEditMode) "تعديل المجموعة" else "إضافة مجموعة جديدة",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MoallemTheme.colors.surfaceContainerLowest,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.padding(if (isDesktop) 24.dp else 18.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    // Stitch Modal-Style Card Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = if (uiState.isEditMode) "تعديل المجموعة" else "إضافة مجموعة جديدة",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                StitchStatusPill(
+                                    label = if (uiState.isEditMode) "تعديل" else "جديد",
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                            Text(
+                                text = "تحديد اسم المجموعة والمرحلة والمواعيد وقيمة الاشتراك الشهري",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MoallemTheme.colors.surfaceContainerLow,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(onClick = onBack),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "إغلاق",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
                     // Optional Group Name
                     OutlinedTextField(
                         value = uiState.name,
                         onValueChange = viewModel::onNameChange,
                         label = { Text("اسم المجموعة (اختياري)") },
-                        placeholder = { Text("اتركه فارغًا للتسمية التلقائية حسب الصف والمواعيد") },
+                        placeholder = { Text("اختياري — مثال: مجموعة النخبة") },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    // Grade selector
-                    MoallemDropdown(
-                        label = "الصف الدراسي",
-                        options = SecondaryGrade.entries,
-                        selectedOption = uiState.grade,
-                        optionLabel = { it.arabicLabel },
-                        onOptionSelected = viewModel::onGradeChange,
-                    )
-
-                    // Days of the week (Saturday through Friday — Friday MUST be included)
+                    // Stitch 3-Button Grade Selector
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "أيام الحصص (السبت – الجمعة)",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "المرحلة الدراسية",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SecondaryGrade.entries.forEach { grade ->
+                                val selected = uiState.grade == grade
+                                val (bg, fg, dot) = grade.containerColors()
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) bg else MoallemTheme.colors.surfaceContainerLow,
+                                    border = BorderStroke(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) dot else MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { viewModel.onGradeChange(grade) },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(dot),
+                                        )
+                                        Text(
+                                            text = grade.shortArabicLabel(),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (selected) fg else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 7-Day Grid (Saturday through Friday — Friday MUST be selectable)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "أيام الحصص الأسبوعية (السبت – الجمعة)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             ORDERED_DAYS_SAT_TO_FRI.forEach { day ->
                                 val selected = day in uiState.selectedDays
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = if (selected) {
-                                        MaterialTheme.colorScheme.primary
+                                        MaterialTheme.colorScheme.primaryContainer
                                     } else {
                                         MoallemTheme.colors.surfaceContainerLow
                                     },
                                     border = BorderStroke(
                                         1.dp,
-                                        if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.outlineVariant
-                                        },
+                                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                                     ),
                                     modifier = Modifier
+                                        .weight(1f)
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable { viewModel.toggleDay(day) },
                                 ) {
                                     Text(
                                         text = CalendarCalculator.arabicDayName(day),
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
+                                            MaterialTheme.colorScheme.onPrimaryContainer
                                         } else {
                                             MaterialTheme.colorScheme.onSurface
                                         },
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 2.dp),
                                     )
                                 }
                             }
@@ -187,27 +271,86 @@ fun GroupFormScreen(
                         }
                     }
 
-                    // Time & Duration
-                    Row(
+                    // Stitch Time & Quick Duration Container
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MoallemTheme.colors.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        MoallemDropdown(
-                            label = "توقيت الحصة",
-                            options = START_TIME_OPTIONS,
-                            selectedOption = uiState.startTimeLabel,
-                            optionLabel = { it },
-                            onOptionSelected = viewModel::onStartTimeChange,
-                            modifier = Modifier.weight(1f),
-                        )
-                        MoallemDropdown(
-                            label = "مدة الحصة",
-                            options = DURATION_OPTIONS,
-                            selectedOption = uiState.durationMinutes,
-                            optionLabel = { "$it دقيقة" },
-                            onOptionSelected = viewModel::onDurationChange,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Schedule,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "توقيت ومدة الحصة",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+
+                            MoallemDropdown(
+                                label = "من الساعة",
+                                options = START_TIME_OPTIONS,
+                                selectedOption = uiState.startTimeLabel,
+                                optionLabel = { it },
+                                onOptionSelected = viewModel::onStartTimeChange,
+                            )
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "المدة السريعة",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    DURATION_CHIPS.forEach { (mins, label) ->
+                                        val selected = uiState.durationMinutes == mins
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MoallemTheme.colors.surfaceContainerLowest
+                                            },
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable { viewModel.onDurationChange(mins) },
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.padding(vertical = 9.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     // Monthly Fee (Explicitly NO Room/Hall and NO Max Capacity)
@@ -224,7 +367,7 @@ fun GroupFormScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     Button(
                         onClick = { viewModel.submit() },

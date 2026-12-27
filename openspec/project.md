@@ -66,13 +66,17 @@ Do **not** deviate from these design tokens without an approved spec change:
 | `OnSurfaceVariant` | `#CBD5E1` | Secondary labels & metadata |
 | `Outline` | `#94A3B8` | Borders & dividers |
 
-### Light Theme (Toggleable via `moallem_theme = "light"`)
+### Light Theme (Toggleable via `moallem_theme = "light"`) — Synced with Stitch (`projects/5846856181462907705`)
 | Token | Value | Usage |
 |---|---|---|
-| `Background` | `#F6F8FB` | Primary screen canvas |
-| `Primary` | `#2563EB` | Primary actions, active indicators |
+| `Background` | `#F7F8FA` | Primary screen canvas |
+| `Primary` | `#0037B0` | Primary actions, active indicators |
+| `PrimaryContainer` | `#EFF4FF` | Soft active tab/filter containers |
+| `OnPrimaryContainer` | `#1E3A8A` | Active tab/filter text |
 | `OnSurface` | `#0F172A` | Headlines & primary body copy |
 | `OnSurfaceVariant` | `#475569` | Secondary labels & metadata |
+| `Outline` | `#64748B` | Borders & strong dividers |
+| `OutlineVariant` | `#E2E8F0` | Subtle card & row dividers |
 
 ### Grade Accents & Typography
 | Token | Value | Usage |
@@ -85,8 +89,9 @@ Do **not** deviate from these design tokens without an approved spec change:
 | `LayoutDirection` | `RTL` (`LayoutDirection.Rtl`) | Strict Arabic RTL across all screens |
 
 ### Adaptive Navigation Shell
-- **Desktop (`jvmMain` / wide layouts):** Top tab bar (`الجدول والحصص`, `المجموعات`, `الطلاب`, `المالية`, `الإحصائيات`), live class pill, teacher badge (`أ. كريم المنصور • رياضيات`).
+- **Desktop (`jvmMain` / wide layouts):** Browser-style top tab strip on `surface-container-low` (`الجدول والحصص`, `المجموعات`, `الطلاب`, `المالية` with overdue count badge, `الإحصائيات`), detailed live class pill, theme toggle, teacher badge (`أ. كريم المنصور • رياضيات`).
 - **Mobile (`androidMain` / `iosMain` / compact layouts):** Fixed bottom navigation bar (`الرئيسية`, `المجموعات`, `الطلاب`, `المالية`) with proper bottom content clearance.
+- **Stitch Screen Registry:** See [stitch-design-map.md](stitch-design-map.md) for all 33 Stitch screens mapped 1:1 to Issues `#1`–`#10`.
 
 ---
 

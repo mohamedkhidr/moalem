@@ -2,6 +2,8 @@
 
 This document contains 10 structured, AI-agent-ready GitHub issues covering the full **مُعلّم (Moallem)** application—an RTL Arabic teacher management platform (dark mode default, light mode toggleable).
 
+- **Stitch Source of Truth**: Project `Arabic Tutoring Management Dashboard` (`projects/5846856181462907705`), Design System `مُعلّم — Design System` (`assets/canvas_node_node_8398359104857818021`). See also [openspec/stitch-design-map.md](openspec/stitch-design-map.md).
+
 Individual Markdown files for each issue are also saved in `docs/github-issues/` (`01-...md` through `10-...md`) so you can push them directly using `agy` or `gh` CLI after exporting the project ZIP (`Cmd/Ctrl+Shift+E` → **ZIP**).
 
 ---
@@ -25,6 +27,7 @@ Individual Markdown files for each issue are also saved in `docs/github-issues/`
 
 - **Labels**: `setup`, `design-system`, `priority:high`
 - **Reference Files**: `DESIGN.md`, `tailwind.config.js`, `components/*.html`
+- **Stitch References**: `assets/canvas_node_node_8398359104857818021`, `projects/5846856181462907705/screens/node_11184677409735693312` (Desktop Shell), `projects/5846856181462907705/screens/node_17662694448777027267` (Mobile Shell)
 
 ### Context
 Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="rtl"`), dark mode as the default (`class="dark"` on `<html>`), and `moallem_theme` localStorage persistence (`"light"` overrides default dark).
@@ -53,6 +56,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `auth`, `onboarding`
 - **Reference Screens**: `screens/splash-desktop/SplashDesktop.html`, `screens/splash-mobile/SplashMobile.html`, `screens/onboarding-desktop/OnboardingDesktop.html`, `screens/onboarding-mobile/OnboardingMobile.html`, `screens/auth-desktop/AuthDesktop.html`, `screens/auth-mobile/AuthMobile.html`
+- **Stitch Screens**: Splash (`node_17756530793788192701`, `node_1629829199379776373`), Onboarding (`node_9212315435598553663`, `node_8027804090149025241`), Auth (`node_14716821935902650198`, `node_11024085970447022885`)
 
 ### Requirements
 - **Splash Screen**: Brand mark (`مُعلّم`), tagline, and auto-redirect / CTA to onboarding or auth depending on first-run state.
@@ -70,6 +74,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `core`, `schedule`
 - **Reference Screens**: `screens/schedule-desktop/ScheduleDesktop.html`, `screens/schedule-mobile/ScheduleMobile.html`
+- **Stitch Screens**: Desktop (`node_11184677409735693312`), Mobile (`node_17662694448777027267`), Class States Legend (`node_1869052527989359342`)
 
 ### Requirements
 - Display the interactive weekly/monthly calendar grid (Saturday–Friday, RTL).
@@ -89,6 +94,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `core`, `attendance`
 - **Reference Screens**: `screens/class-states-desktop/ClassStatesDesktop.html`, `screens/class-coming-desktop/ClassComingDesktop.html`, `screens/class-coming-mobile/ClassComingMobile.html`, `screens/class-completed-desktop/ClassCompletedDesktop.html`, `screens/class-completed-mobile/ClassCompletedMobile.html`, `screens/class-missed-desktop/ClassMissedDesktop.html`, `screens/class-missed-mobile/ClassMissedMobile.html`, `screens/attendance-desktop/AttendanceDesktop.html`, `screens/attendance-mobile/AttendanceMobile.html`
+- **Stitch Screens**: Upcoming (`node_7408447374093927122`, `node_2633532165102804767`), Completed (`node_201501862571614938`, `node_1463207044822322185`), Missed (`node_798244203024905655`, `node_9115591822974577066`), Attendance (`node_15715416595596969295`, `node_7995993850246942739`)
 
 ### Requirements
 - **Upcoming (`قادمة`)**: Countdown/time info, option to start attendance, reschedule, or cancel.
@@ -107,6 +113,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `groups`
 - **Reference Screens**: `screens/groups-desktop/GroupsDesktop.html`, `screens/groups-mobile/GroupsMobile.html`, `screens/group-details-desktop/GroupDetailsDesktop.html`, `screens/group-details-mobile/GroupDetailsMobile.html`
+- **Stitch Screens**: Group Details (`node_2237690974781302882`, `node_2471626678803286545`)
 
 ### Requirements
 - **Groups Directory**: List/grid of groups with grade filter chips matching the home schedule (`الكل`, `الأول الثانوي`, `الثاني الثانوي`, `الثالث الثانوي`), schedule summary, student count, and monthly fee.
@@ -124,6 +131,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `groups`, `forms`
 - **Reference Screens**: `screens/add-group-desktop/AddGroupDesktop.html`, `screens/add-group-mobile/AddGroupMobile.html`
+- **Stitch Screens**: Add Group (`node_3857531562202417758`, `node_14289134548234369334`)
 
 ### Requirements
 - **Fields**:
@@ -146,6 +154,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `students`, `forms`
 - **Reference Screens**: `screens/students-desktop/StudentsDesktop.html`, `screens/students-mobile/StudentsMobile.html`, `screens/add-student-desktop/AddStudentDesktop.html`, `screens/add-student-mobile/AddStudentMobile.html`
+- **Stitch Screens**: Students (`node_9921519253485080896`, `node_14175966396517215216`), Add Student (`node_15848773585855082264`, `node_1013731453468748591`)
 
 ### Requirements
 - **Students Directory**: Searchable/filterable list by grade, group, and payment status; quick access to student QR code and payment status.
@@ -164,6 +173,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `schedule`, `forms`
 - **Reference Screens**: `screens/add-class-desktop/AddClassDesktop.html`, `screens/add-class-mobile/AddClassMobile.html`
+- **Stitch Screens**: Add Class (`node_14088473669578674327`, `node_4284095791524555163`)
 
 ### Requirements
 - **Scope Rule**: Creating a class from this standalone form is **Exceptional Classes Only (`حصة استثنائية فقط`)**.
@@ -184,6 +194,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `payments`
 - **Reference Screens**: `screens/payments-desktop/PaymentsDesktop.html`, `screens/payments-mobile/PaymentsMobile.html`
+- **Stitch Screens**: Payments (`node_13280962568165345432`, `node_9873648514883342771`)
 
 ### Requirements
 - Monthly revenue summary cards (collected, pending, overdue).
@@ -200,6 +211,7 @@ Initialize the application shell with strict RTL Arabic layout (`lang="ar" dir="
 
 - **Labels**: `feature`, `analytics`, `settings`
 - **Reference Screens**: `screens/statistics-desktop/StatisticsDesktop.html`, `screens/statistics-mobile/StatisticsMobile.html`, `screens/settings-desktop/SettingsDesktop.html`, `screens/settings-mobile/SettingsMobile.html`
+- **Stitch Screens**: Statistics (`node_8445094955758067231`, `node_5672084680423228131`), Settings (`node_3779769781692359544`, `node_7047684218581894992`)
 
 ### Requirements
 - **Statistics**: Attendance rate trends, revenue breakdown by grade/group, class completion vs. missed/cancelled metrics.

@@ -13,18 +13,19 @@ context: |
     - Time/Date: `kotlinx-datetime`
     - Native Bridges (`expect`/`actual` in `composeApp/src/<target>Main`): Platform metadata, HTTP engine, theme/preferences persistence, QR scanning & generation
     - Testing: `kotlin-test`, `kotlinx-coroutines-test` in `composeApp/src/commonTest`
-  Design System ("مُعلّم / Moallem" — Dark-First RTL Arabic):
+  Design System ("مُعلّم / Moallem" — Dark-First RTL Arabic, Stitch project `projects/5846856181462907705` / `assets/canvas_node_node_8398359104857818021`):
     - Strict RTL Arabic layout (`LayoutDirection.Rtl`) across Android, iOS, and Desktop.
     - Dark mode is the default; Light mode is toggleable and persisted under `moallem_theme` without flash on startup.
-    - Exact color tokens:
-      - Light: `background #F6F8FB`, `primary #2563EB`, `on-surface #0F172A`, `on-surface-variant #475569`
-      - Dark: `background #0B1120`, `surface-container-lowest #111827`, `surface-container-low #1E293B`, `primary #60A5FA`, `on-primary #0B1120`, `on-surface #F8FAFC`, `on-surface-variant #CBD5E1`, `outline #94A3B8`
-      - Grade accents: `grade-one #2563EB` (`الأول الثانوي`), `grade-two #16A34A` (`الثاني الثانوي`), `grade-three #EA580C` (`الثالث الثانوي`)
+    - Exact color tokens (from Stitch Tailwind config):
+      - Light: `background #F7F8FA`, `primary #0037B0`, `primary-container #EFF4FF`, `on-primary-container #1E3A8A`, `surface-container-lowest #FFFFFF`, `surface-container-low #F1F5F9`, `on-surface #0F172A`, `on-surface-variant #475569`, `outline #64748B`, `outline-variant #E2E8F0`
+      - Dark: `background #0B1120`, `surface-container-lowest #111827`, `surface-container-low #1E293B`, `surface-container #334155`, `primary #60A5FA`, `on-primary #0B1120`, `primary-container #1E3A8A`, `on-primary-container #DBEAFE`, `on-surface #F8FAFC`, `on-surface-variant #CBD5E1`, `outline #94A3B8`, `outline-variant #1E293B`
+      - Grade accents & containers: `grade-one #2563EB` (`#EFF6FF`/`#1E40AF`), `grade-two #16A34A` (`#F0FDF4`/`#166534`), `grade-three #EA580C` (`#FFF7ED`/`#9A3412`), `success #15803D` (`#DCFCE7`/`#14532D`), `warning #B45309` (`#FEF3C7`/`#78350F`)
     - Typography: `Cairo` (600, 700) for headings + `IBM Plex Sans Arabic` (400, 500, 600) for body.
     - Responsive shared navigation shell:
-      - Desktop: Top tab bar (`الجدول والحصص`, `المجموعات`, `الطلاب`, `المالية`, `الإحصائيات`), live class pill, teacher badge (`أ. كريم المنصور • رياضيات`).
+      - Desktop: Browser-style top tab bar on `surface-container-low` (`الجدول والحصص`, `المجموعات`, `الطلاب`, `المالية` + overdue badge, `الإحصائيات`), detailed live class pill, teacher badge (`أ. كريم المنصور • رياضيات`).
       - Mobile (Android/iOS): Bottom navigation bar (`الرئيسية`, `المجموعات`, `الطلاب`, `المالية`) with bottom content clearance.
     - All WCAG AA contrast ratios must pass in both dark and light modes.
+    - Full Stitch Screen Mapping: `openspec/stitch-design-map.md`.
   Domain & Product Invariants (DO NOT VIOLATE):
     - Calendar runs Saturday–Friday (`السبت`–`الجمعة`) in RTL; selecting any day immediately updates the class list (side list on Desktop, below-calendar list on Mobile).
     - Group Details MUST apply the exact same class state scenarios and filter logic (`الكل`, `قادمة`, `مكتملة`, `فائتة / ملغاة`) as the home Weekly Schedule.

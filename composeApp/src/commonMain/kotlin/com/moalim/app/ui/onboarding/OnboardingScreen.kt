@@ -16,23 +16,22 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -46,28 +45,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.ui.theme.MoallemTheme
-import moalim.composeapp.generated.resources.Res
-import moalim.composeapp.generated.resources.action_next
-import moalim.composeapp.generated.resources.action_previous
-import moalim.composeapp.generated.resources.action_skip
-import moalim.composeapp.generated.resources.action_start_now
-import moalim.composeapp.generated.resources.app_name
-import moalim.composeapp.generated.resources.toggle_theme_dark
-import moalim.composeapp.generated.resources.toggle_theme_light
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 private data class OnboardingSlide(
+    val shortTitle: String,
     val title: String,
     val subtitle: String,
     val highlights: List<String>,
     val icon: ImageVector,
-    val badge: String,
 )
 
+/**
+ * Onboarding Screen aligned with Stitch (`node_9212315435598553663` & `node_8027804090149025241`):
+ * numbered top step pills, Stitch surface cards, grade-colored highlight tiles, and crisp footer nav.
+ */
 @Composable
 fun OnboardingScreen(
     isDarkTheme: Boolean,
@@ -85,48 +81,49 @@ fun OnboardingScreen(
 
     val slides = listOf(
         OnboardingSlide(
-            title = "إدارة الجدول والحصص",
-            subtitle = "نظّم جدولك الأسبوعي من السبت إلى الجمعة مع تصفية فورية حسب الصف الدراسي وحالة الحصة.",
+            shortTitle = "الجدول والحصص",
+            title = "إدارة الجدول والحصص بوضوح تام",
+            subtitle = "نظّم جدولك الشهري والأسبوعي واليومي من السبت إلى الجمعة مع تصفية فورية حسب المرحلة والمجموعة وحالة الحصة.",
             highlights = listOf(
-                "تقويم أسبوعي RTL من السبت إلى الجمعة",
-                "تمييز بصري واضح للصفوف الثلاثة",
-                "متابعة الحصص القادمة والمكتملة والاستثنائية",
+                "تقويم شهري وأسبوعي ويومي RTL من السبت إلى الجمعة",
+                "تمييز لوني واضح للصفوف الثلاثة (أولى، ثانية، ثالثة ثانوي)",
+                "إدارة الحصص الأساسية والاستثنائية والتعويضية بمرونة",
             ),
             icon = Icons.Outlined.CalendarMonth,
-            badge = "الخطوة 1 من 3",
         ),
         OnboardingSlide(
-            title = "تسجيل الحضور بـ QR",
-            subtitle = "سجّل حضور طلابك خلال ثوانٍ عبر مسح رمز QR أو التبديل اليدوي السريع مع عداد فوري.",
+            shortTitle = "الحضور بـ QR",
+            title = "تسجيل الحضور بـ QR خلال ثوانٍ",
+            subtitle = "امسح بطاقة QR الخاصة بكل طالب أو سجّل الحضور والغياب والتأخير بنقرة واحدة مع عدادات لحظية.",
             highlights = listOf(
-                "بطاقة QR مخصصة لكل طالب ومجموعة",
-                "تحديث لحظي لعدادات الحاضر والغائب والمتأخر",
-                "إنشاء حصص تعويضية مباشرة من الحصص الفائتة",
+                "بطاقة QR تلقائية لكل طالب مرتبطة بمجموعته وصفه",
+                "تحديث فوري لعدادات الحاضر والغائب والمتأخر",
+                "إنشاء حصص تعويضية مباشرة من الحصص الفائتة أو الملغاة",
             ),
             icon = Icons.Outlined.QrCodeScanner,
-            badge = "الخطوة 2 من 3",
         ),
         OnboardingSlide(
-            title = "متابعة المالية والاشتراكات",
-            subtitle = "راقب التحصيل الشهري، المتأخرات، وحالة اشتراك كل طالب بلمسة واحدة من أي جهاز.",
+            shortTitle = "المالية والتقارير",
+            title = "متابعة الاشتراكات والتقارير الشهرية",
+            subtitle = "راقب المبالغ المحصّلة والمعلقة والمتأخرة وسجّل الدفعات بنقرة واحدة مع إحصائيات حية.",
             highlights = listOf(
-                "ملخص فوري للمبالغ المحصّلة والمعلقة والمتأخرة",
-                "تسجيل الدفع بنقرة واحدة مع توثيق فوري",
-                "إحصائيات واضحة لنسب الحضور والإيرادات",
+                "لوحة مؤشرات مالية شهرية واضحة في الوضع الليلي والنهاري",
+                "تسجيل الدفع بنقرة واحدة مع إيصال وتاريخ فوري",
+                "تقارير حضور وإيرادات تفصيلية لكل صف ومجموعة",
             ),
             icon = Icons.Outlined.AccountBalanceWallet,
-            badge = "الخطوة 3 من 3",
         ),
     )
 
     val slideAccents = listOf(
-        MoallemTheme.colors.gradeOne,
-        MoallemTheme.colors.gradeTwo,
-        MoallemTheme.colors.gradeThree,
+        Triple(MoallemTheme.colors.gradeOne, MoallemTheme.colors.gradeOneContainer, MoallemTheme.colors.onGradeOneContainer),
+        Triple(MoallemTheme.colors.gradeTwo, MoallemTheme.colors.gradeTwoContainer, MoallemTheme.colors.onGradeTwoContainer),
+        Triple(MoallemTheme.colors.gradeThree, MoallemTheme.colors.gradeThreeContainer, MoallemTheme.colors.onGradeThreeContainer),
     )
 
-    val activeSlide = slides[uiState.currentStep.coerceIn(0, slides.lastIndex)]
-    val activeAccent = slideAccents[uiState.currentStep.coerceIn(0, slideAccents.lastIndex)]
+    val activeIndex = uiState.currentStep.coerceIn(0, slides.lastIndex)
+    val activeSlide = slides[activeIndex]
+    val (accent, accentContainer, onAccentContainer) = slideAccents[activeIndex]
 
     BoxWithConstraints(
         modifier = Modifier
@@ -140,11 +137,15 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = if (isDesktop) 40.dp else 20.dp, vertical = 16.dp),
+                .padding(horizontal = if (isDesktop) 32.dp else 16.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top bar with brand mark, theme toggle, and skip action
+            // Top Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .widthIn(max = 920.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -166,31 +167,33 @@ fun OnboardingScreen(
                             modifier = Modifier.size(20.dp),
                         )
                     }
-                    Text(
-                        text = stringResource(Res.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Column {
+                        Text(
+                            text = "مُعلّم — إعداد مساحة العمل",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "الخطوة ${activeIndex + 1} من ${slides.size} • ${activeSlide.shortTitle}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    IconButton(onClick = onToggleTheme) {
-                        Icon(
-                            imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                            contentDescription = stringResource(
-                                if (isDarkTheme) Res.string.toggle_theme_light else Res.string.toggle_theme_dark,
-                            ),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    StitchThemePillButton(
+                        isDarkTheme = isDarkTheme,
+                        onClick = onToggleTheme,
+                    )
                     if (!uiState.isLastStep) {
                         TextButton(onClick = viewModel::skip) {
                             Text(
-                                text = stringResource(Res.string.action_skip),
-                                style = MaterialTheme.typography.labelLarge,
+                                text = "تخطي الآن",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -198,240 +201,199 @@ fun OnboardingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (isDesktop) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
+            // Center Stepper + Content Card
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(max = 920.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // Stitch Numbered Step Pills
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MoallemTheme.colors.surfaceContainerLowest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .widthIn(max = 980.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(32.dp),
-                            horizontalArrangement = Arrangement.spacedBy(32.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                    slides.forEachIndexed { index, slide ->
+                        val isCurrent = index == activeIndex
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MoallemTheme.colors.surfaceContainerLowest,
+                            border = BorderStroke(
+                                width = if (isCurrent) 2.dp else 1.dp,
+                                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { viewModel.goToStep(index) },
                         ) {
-                            OnboardingVisualCard(
-                                slide = activeSlide,
-                                accent = activeAccent,
-                                modifier = Modifier.weight(1f),
-                            )
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(18.dp),
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                OnboardingCopySection(
-                                    slide = activeSlide,
-                                    accent = activeAccent,
-                                )
-                                OnboardingStepDots(
-                                    currentStep = uiState.currentStep,
-                                    totalSteps = uiState.totalSteps,
-                                    accent = activeAccent,
-                                    onSelectStep = viewModel::goToStep,
-                                )
-                                OnboardingActionsRow(
-                                    uiState = uiState,
-                                    onPrevious = viewModel::previousStep,
-                                    onNext = viewModel::nextStep,
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(if (isCurrent) RoundedCornerShape(8.dp) else CircleShape)
+                                        .background(
+                                            if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MoallemTheme.colors.surfaceContainer,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${index + 1}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isCurrent) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                }
+                                Text(
+                                    text = slide.shortTitle,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isCurrent) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
                     }
                 }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+
+                // Main Content Card
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MoallemTheme.colors.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OnboardingVisualCard(
-                        slide = activeSlide,
-                        accent = activeAccent,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OnboardingCopySection(
-                        slide = activeSlide,
-                        accent = activeAccent,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    OnboardingStepDots(
-                        currentStep = uiState.currentStep,
-                        totalSteps = uiState.totalSteps,
-                        accent = activeAccent,
-                        onSelectStep = viewModel::goToStep,
-                    )
-                    OnboardingActionsRow(
-                        uiState = uiState,
-                        onPrevious = viewModel::previousStep,
-                        onNext = viewModel::nextStep,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OnboardingVisualCard(
-    slide: OnboardingSlide,
-    accent: Color,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MoallemTheme.colors.surfaceContainerLow,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = slide.icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(34.dp),
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                slide.highlights.forEach { item ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Column(
+                        modifier = Modifier.padding(if (isDesktop) 28.dp else 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = item,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(accentContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = activeSlide.icon,
+                                    contentDescription = null,
+                                    tint = onAccentContainer,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = activeSlide.title,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = activeSlide.subtitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            activeSlide.highlights.forEach { item ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MoallemTheme.colors.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.CheckCircle,
+                                            contentDescription = null,
+                                            tint = accent,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        Text(
+                                            text = item,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (!uiState.isFirstStep) {
+                                OutlinedButton(
+                                    onClick = viewModel::previousStep,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.size(6.dp))
+                                    Text("السابق", style = MaterialTheme.typography.labelLarge)
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.height(1.dp))
+                            }
+
+                            Button(
+                                onClick = viewModel::nextStep,
+                                shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Text(
+                                    text = if (uiState.isLastStep) "ابدأ الآن" else "التالي",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Spacer(modifier = Modifier.size(6.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun OnboardingCopySection(
-    slide: OnboardingSlide,
-    accent: Color,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(
-            shape = CircleShape,
-            color = accent.copy(alpha = 0.14f),
-        ) {
             Text(
-                text = slide.badge,
-                style = MaterialTheme.typography.labelMedium,
-                color = accent,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-            )
-        }
-        Text(
-            text = slide.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = slide.subtitle,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun OnboardingStepDots(
-    currentStep: Int,
-    totalSteps: Int,
-    accent: Color,
-    onSelectStep: (Int) -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(totalSteps) { index ->
-            val isActive = index == currentStep
-            Box(
-                modifier = Modifier
-                    .height(8.dp)
-                    .width(if (isActive) 28.dp else 8.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isActive) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                    )
-                    .clickable { onSelectStep(index) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun OnboardingActionsRow(
-    uiState: OnboardingUiState,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (!uiState.isFirstStep) {
-            OutlinedButton(
-                onClick = onPrevious,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(
-                    text = stringResource(Res.string.action_previous),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-        Button(
-            onClick = onNext,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.weight(if (uiState.isFirstStep) 1f else 1.5f),
-        ) {
-            Text(
-                text = stringResource(
-                    if (uiState.isLastStep) Res.string.action_start_now else Res.string.action_next,
-                ),
-                style = MaterialTheme.typography.labelLarge,
+                text = "يمكنك تعديل جميع هذه الإعدادات في أي وقت من صفحة الإعدادات",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

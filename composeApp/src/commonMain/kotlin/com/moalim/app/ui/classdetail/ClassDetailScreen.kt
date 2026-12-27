@@ -1,6 +1,7 @@
 package com.moalim.app.ui.classdetail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -17,26 +18,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EventRepeat
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Save
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -53,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.domain.model.AttendanceStatus
@@ -61,8 +62,10 @@ import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
 import com.moalim.app.domain.model.StudentAttendanceEntry
 import com.moalim.app.domain.schedule.CalendarCalculator
-import com.moalim.app.ui.schedule.SessionBadge
-import com.moalim.app.ui.schedule.accentColor
+import com.moalim.app.ui.components.StitchGradePill
+import com.moalim.app.ui.components.StitchNumericBadge
+import com.moalim.app.ui.components.StitchStatusPill
+import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.schedule.statusBadgeColors
 import com.moalim.app.ui.schedule.typeBadgeColors
 import com.moalim.app.ui.theme.MoallemTheme
@@ -76,6 +79,10 @@ private val TIME_SLOT_PRESETS = listOf(
     "08:00 م" to "09:30 م",
 )
 
+/**
+ * Class Detail Screen matched to Stitch:
+ * - Upcoming (`node_7408447374093927122`), Completed (`node_201501862571614938`), Missed (`node_798244203024905655`).
+ */
 @Composable
 fun ClassDetailScreen(
     viewModel: ClassDetailViewModel,
@@ -98,39 +105,44 @@ fun ClassDetailScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isDesktop = maxWidth >= 840.dp
+        val isDesktop = maxWidth >= 900.dp
 
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .widthIn(max = if (isDesktop) 1040.dp else 720.dp)
+                .widthIn(max = if (isDesktop) 1140.dp else 720.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 16.dp),
+                .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Stitch Breadcrumb Back Link
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onBack)
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "رجوع",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = "العودة إلى الجدول",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
                 Text(
-                    text = "تفاصيل الحصة",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = "العودة إلى الجدول",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
 
             uiState.feedbackMessage?.let { feedback ->
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MoallemTheme.colors.livePillContainer,
+                    color = MoallemTheme.colors.successContainer,
+                    border = BorderStroke(1.dp, MoallemTheme.colors.success.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -148,17 +160,17 @@ fun ClassDetailScreen(
                             Icon(
                                 imageVector = Icons.Outlined.CheckCircle,
                                 contentDescription = null,
-                                tint = MoallemTheme.colors.livePillContent,
+                                tint = MoallemTheme.colors.onSuccessContainer,
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
                                 text = feedback,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MoallemTheme.colors.livePillContent,
+                                color = MoallemTheme.colors.onSuccessContainer,
                             )
                         }
                         TextButton(onClick = viewModel::clearFeedback) {
-                            Text("إغلاق", color = MoallemTheme.colors.livePillContent)
+                            Text("إغلاق", color = MoallemTheme.colors.onSuccessContainer)
                         }
                     }
                 }
@@ -179,14 +191,16 @@ fun ClassDetailScreen(
                     )
                 }
             } else {
-                ClassHeaderCard(session = session)
+                ClassStitchHeader(session = session)
 
                 when (session.status) {
                     ClassSessionStatus.UPCOMING,
                     ClassSessionStatus.LIVE,
-                    -> UpcomingOrLiveSection(
+                    -> UpcomingOrLiveWorkspace(
                         session = session,
+                        roster = uiState.roster,
                         summary = uiState.summary,
+                        isDesktop = isDesktop,
                         onStartAttendance = {
                             if (viewModel.startAttendance()) {
                                 onOpenAttendance(session.id)
@@ -196,8 +210,9 @@ fun ClassDetailScreen(
                         onCancel = { viewModel.openDialog(ClassDetailDialog.CANCEL) },
                     )
 
-                    ClassSessionStatus.COMPLETED -> CompletedClassSection(
+                    ClassSessionStatus.COMPLETED -> CompletedWorkspace(
                         uiState = uiState,
+                        isDesktop = isDesktop,
                         onLessonNotesChange = viewModel::onLessonNotesChange,
                         onSaveNotes = viewModel::saveLessonNotes,
                         onToggleRosterLock = viewModel::toggleRosterEditLock,
@@ -206,7 +221,7 @@ fun ClassDetailScreen(
 
                     ClassSessionStatus.MISSED,
                     ClassSessionStatus.CANCELLED,
-                    -> MissedOrCancelledSection(
+                    -> MissedOrCancelledWorkspace(
                         session = session,
                         createdMakeupSession = uiState.createdMakeupSession,
                         onCreateMakeup = { viewModel.openDialog(ClassDetailDialog.CREATE_MAKEUP) },
@@ -217,7 +232,6 @@ fun ClassDetailScreen(
         }
     }
 
-    // Lifecycle Dialogs
     if (session != null) {
         when (uiState.activeDialog) {
             ClassDetailDialog.RESCHEDULE -> ScheduleDateTimeDialog(
@@ -229,9 +243,7 @@ fun ClassDetailScreen(
                 initialEnd = session.endTimeLabel,
                 includeNoteField = false,
                 onDismiss = viewModel::dismissDialog,
-                onConfirm = { date, start, end, _ ->
-                    viewModel.confirmReschedule(date, start, end)
-                },
+                onConfirm = { date, start, end, _ -> viewModel.confirmReschedule(date, start, end) },
             )
 
             ClassDetailDialog.CANCEL -> CancelClassDialog(
@@ -248,9 +260,7 @@ fun ClassDetailScreen(
                 initialEnd = session.endTimeLabel,
                 includeNoteField = true,
                 onDismiss = viewModel::dismissDialog,
-                onConfirm = { date, start, end, note ->
-                    viewModel.confirmCreateMakeup(date, start, end, note)
-                },
+                onConfirm = { date, start, end, note -> viewModel.confirmCreateMakeup(date, start, end, note) },
             )
 
             null -> Unit
@@ -259,276 +269,302 @@ fun ClassDetailScreen(
 }
 
 @Composable
-private fun ClassHeaderCard(session: ClassSession) {
-    val gradeColor = session.grade.accentColor()
+private fun ClassStitchHeader(session: ClassSession) {
     val statusColors = statusBadgeColors(session.status, isDark = MoallemTheme.colors.isDark)
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Row(
         modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(gradeColor),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = session.groupName,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StitchGradePill(grade = session.grade)
+                StitchStatusPill(
+                    label = session.status.arabicLabel,
+                    containerColor = statusColors.first,
+                    contentColor = statusColors.second,
+                    dotColor = if (session.status == ClassSessionStatus.LIVE) MoallemTheme.colors.success else null,
+                )
+                session.type.arabicLabel?.let { typeLabel ->
+                    val typeColors = typeBadgeColors(session.type, isDark = MoallemTheme.colors.isDark)
+                    StitchStatusPill(
+                        label = typeLabel,
+                        containerColor = typeColors.first,
+                        contentColor = typeColors.second,
+                    )
+                }
+            }
+
+            Text(
+                text = "${CalendarCalculator.formatFullArabicDate(session.date)} • ${session.timeRangeLabel} • ${session.studentCount} طالب",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = session.groupName,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = session.grade.arabicLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = gradeColor,
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    session.type.arabicLabel?.let { typeLabel ->
-                        val typeColors = typeBadgeColors(session.type, isDark = MoallemTheme.colors.isDark)
-                        SessionBadge(
-                            label = typeLabel,
-                            containerColor = typeColors.first,
-                            contentColor = typeColors.second,
-                            showPulseDot = false,
-                        )
-                    }
-                    SessionBadge(
-                        label = session.status.arabicLabel,
-                        containerColor = statusColors.first,
-                        contentColor = statusColors.second,
-                        showPulseDot = session.status == ClassSessionStatus.LIVE,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = CalendarCalculator.formatFullArabicDate(session.date),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = session.timeRangeLabel,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.People,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = "${session.studentCount} طالب",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun UpcomingOrLiveSection(
+private fun UpcomingOrLiveWorkspace(
     session: ClassSession,
+    roster: List<StudentAttendanceEntry>,
     summary: AttendanceSummary,
+    isDesktop: Boolean,
     onStartAttendance: () -> Unit,
     onReschedule: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val isLive = session.status == ClassSessionStatus.LIVE
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+    val controlsCard: @Composable (Modifier) -> Unit = { mod ->
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MoallemTheme.colors.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = mod,
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (isLive) {
-                    MoallemTheme.colors.livePillContainer
-                } else {
-                    MoallemTheme.colors.surfaceContainerLow
-                },
-                modifier = Modifier.fillMaxWidth(),
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                Text(
+                    text = if (isLive) "الحصة جارية الآن" else "تجهيز وبدء الحصة",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Metadata Grid (Stitch 3-column metadata cards)
                 Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = if (isLive) {
-                            MoallemTheme.colors.livePillContent
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    MetadataBox("المرحلة", session.grade.shortArabicLabel(), Modifier.weight(1f))
+                    MetadataBox("الموعد", session.startTimeLabel, Modifier.weight(1f))
+                    MetadataBox("الطلاب", "${session.studentCount} طالب", Modifier.weight(1f))
+                }
+
+                if (isLive) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MoallemTheme.colors.successContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
-                            text = if (isLive) {
-                                "الحصة جارية الآن"
-                            } else {
-                                "حصة قادمة — الموعد ${session.startTimeLabel}"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (isLive) {
-                                MoallemTheme.colors.livePillContent
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                        )
-                        Text(
-                            text = if (isLive) {
-                                "تم تحضير ${summary.attendedCount} من ${summary.total} طلاب حتى الآن."
-                            } else {
-                                "يمكنك بدء تسجيل الحضور بـ QR أو تعديل الموعد أو إلغاء الحصة."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (isLive) {
-                                MoallemTheme.colors.livePillContent
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                            text = "تم تحضير ${summary.attendedCount} من ${summary.total} طلاب حتى الآن.",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MoallemTheme.colors.onSuccessContainer,
+                            modifier = Modifier.padding(12.dp),
                         )
                     }
                 }
-            }
 
-            if (!session.topicNote.isNullOrBlank()) {
+                if (!session.topicNote.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MoallemTheme.colors.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "موضوع الحصة",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = session.topicNote,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Button(
+                    onClick = onStartAttendance,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text(
+                        text = if (isLive) "متابعة تسجيل الحضور" else "بدء الحصة وتسجيل الحضور",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onReschedule,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.EventRepeat,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("إعادة جدولة", style = MaterialTheme.typography.labelLarge)
+                    }
+
+                    OutlinedButton(
+                        onClick = onCancel,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Cancel,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text("إلغاء الحصة", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+
+    val rosterPreviewCard: @Composable (Modifier) -> Unit = { mod ->
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MoallemTheme.colors.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = mod,
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "الطلاب المسجلون (${roster.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    StitchNumericBadge(text = session.grade.shortArabicLabel())
+                }
                 Text(
-                    text = "موضوع الحصة: ${session.topicNote}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "بمجرد الضغط على «بدء الحصة» يمكنك تسجيل الحضور مباشرة بـ QR أو يدويًا.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-
-            Button(
-                onClick = onStartAttendance,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.QrCodeScanner,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(
-                    text = if (isLive) "متابعة تسجيل الحضور" else "بدء تسجيل الحضور",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onReschedule,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.EventRepeat,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("إعادة جدولة", style = MaterialTheme.typography.labelLarge)
-                }
-
-                OutlinedButton(
-                    onClick = onCancel,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Cancel,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("إلغاء الحصة", style = MaterialTheme.typography.labelLarge)
+                roster.take(6).forEach { entry ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MoallemTheme.colors.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = entry.studentName,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = entry.qrCode,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    if (isDesktop) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            controlsCard(Modifier.weight(7f))
+            rosterPreviewCard(Modifier.weight(5f))
+        }
+    } else {
+        controlsCard(Modifier.fillMaxWidth())
+        rosterPreviewCard(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun MetadataBox(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MoallemTheme.colors.surfaceContainerLow,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
 
 @Composable
-private fun CompletedClassSection(
+private fun CompletedWorkspace(
     uiState: ClassDetailUiState,
+    isDesktop: Boolean,
     onLessonNotesChange: (String) -> Unit,
     onSaveNotes: () -> Unit,
     onToggleRosterLock: () -> Unit,
@@ -536,21 +572,21 @@ private fun CompletedClassSection(
 ) {
     val summary = uiState.summary
 
-    // Attendance KPI cards
+    // Stitch KPI Summary Row + Donut Chart Card
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         AttendanceMetricTile(
-            label = "نسبة الحضور",
-            value = "${summary.attendancePercent}%",
-            accent = MaterialTheme.colorScheme.primary,
+            label = "الحضور المسجل",
+            value = "${summary.attendedCount} / ${summary.total}",
+            accent = MoallemTheme.colors.success,
             modifier = Modifier.weight(1f),
         )
         AttendanceMetricTile(
-            label = "حاضر",
-            value = summary.presentCount.toString(),
-            accent = MoallemTheme.colors.gradeTwo,
+            label = "نسبة الحضور",
+            value = "${summary.attendancePercent}%",
+            accent = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
         AttendanceMetricTile(
@@ -560,115 +596,252 @@ private fun CompletedClassSection(
             modifier = Modifier.weight(1f),
         )
         AttendanceMetricTile(
-            label = "غائب",
+            label = "الغياب",
             value = summary.absentCount.toString(),
             accent = MaterialTheme.colorScheme.error,
             modifier = Modifier.weight(1f),
         )
     }
 
-    // Lesson Notes Card
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MoallemTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+    // Stitch Attendance Donut Card
+    AttendanceDonutSummaryCard(summary = summary)
+
+    val rosterCard: @Composable (Modifier) -> Unit = { mod ->
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MoallemTheme.colors.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = mod,
         ) {
-            Text(
-                text = "ملاحظات الدرس",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            OutlinedTextField(
-                value = uiState.lessonNotesDraft,
-                onValueChange = onLessonNotesChange,
-                placeholder = { Text("أضف ملخص ما تم شرحه أو الواجب المنزلي...") },
-                minLines = 3,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                onClick = onSaveNotes,
-                shape = RoundedCornerShape(10.dp),
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Save,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text("حفظ الملاحظات", style = MaterialTheme.typography.labelLarge)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "كشف حضور الطلاب",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (uiState.isRosterUnlockedForEditing) {
+                                "وضع التعديل مفتوح — يمكنك تعديل حالة أي طالب"
+                            } else {
+                                "الحضور مقفل بعد إتمام الحصة"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onToggleRosterLock,
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.isRosterUnlockedForEditing) Icons.Outlined.Lock else Icons.Outlined.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = if (uiState.isRosterUnlockedForEditing) "قفل الحضور" else "تعديل الحضور",
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    uiState.roster.forEach { entry ->
+                        CompletedRosterRow(
+                            entry = entry,
+                            editable = uiState.isRosterUnlockedForEditing,
+                            onSelectStatus = { status -> onUpdateRosterStatus(entry.studentId, status) },
+                        )
+                    }
+                }
             }
         }
     }
 
-    // Student Roster (Locked by default, explicitly unlockable)
+    val notesCard: @Composable (Modifier) -> Unit = { mod ->
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MoallemTheme.colors.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = mod,
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "تفاصيل الدرس وملاحظات الحصة",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedTextField(
+                    value = uiState.lessonNotesDraft,
+                    onValueChange = onLessonNotesChange,
+                    placeholder = { Text("أضف ملخص ما تم شرحه أو الواجب المنزلي...") },
+                    minLines = 4,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = onSaveNotes,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Save,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.size(6.dp))
+                    Text("حفظ التعديلات", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+
+    if (isDesktop) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            rosterCard(Modifier.weight(7f))
+            notesCard(Modifier.weight(5f))
+        }
+    } else {
+        notesCard(Modifier.fillMaxWidth())
+        rosterCard(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun AttendanceDonutSummaryCard(summary: AttendanceSummary) {
+    val successColor = MoallemTheme.colors.success
+    val errorColor = MaterialTheme.colorScheme.error
+
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier.size(104.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val sweep = (summary.attendancePercent.coerceIn(0, 100) / 100f) * 360f
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val stroke = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                    drawArc(
+                        color = errorColor.copy(alpha = 0.25f),
+                        startAngle = 0f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        style = stroke,
+                    )
+                    drawArc(
+                        color = successColor,
+                        startAngle = -90f,
+                        sweepAngle = sweep,
+                        useCenter = false,
+                        style = stroke,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "كشف حضور الطلاب",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "${summary.attendancePercent}%",
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = if (uiState.isRosterUnlockedForEditing) {
-                            "وضع التعديل مفتوح — يمكنك تعديل حالة أي طالب"
-                        } else {
-                            "الحضور مقفل بعد إتمام الحصة"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
+                        text = "حضور",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-
-                OutlinedButton(
-                    onClick = onToggleRosterLock,
-                    shape = RoundedCornerShape(10.dp),
-                ) {
-                    Icon(
-                        imageVector = if (uiState.isRosterUnlockedForEditing) {
-                            Icons.Outlined.Lock
-                        } else {
-                            Icons.Outlined.Edit
-                        },
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        text = if (uiState.isRosterUnlockedForEditing) "قفل الحضور" else "تعديل الحضور",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                uiState.roster.forEach { entry ->
-                    CompletedRosterRow(
-                        entry = entry,
-                        editable = uiState.isRosterUnlockedForEditing,
-                        onSelectStatus = { status -> onUpdateRosterStatus(entry.studentId, status) },
-                    )
-                }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "نسبة الحضور والغياب",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                DonutLegendRow(
+                    label = "حضر (حاضر + متأخر)",
+                    value = "${summary.attendedCount} (${summary.attendancePercent}%)",
+                    color = successColor,
+                )
+                DonutLegendRow(
+                    label = "غاب",
+                    value = "${summary.absentCount} (${100 - summary.attendancePercent}%)",
+                    color = errorColor,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun DonutLegendRow(
+    label: String,
+    value: String,
+    color: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MoallemTheme.colors.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                color = color,
+            )
         }
     }
 }
@@ -731,11 +904,10 @@ private fun CompletedRosterRow(
                 }
             } else {
                 val badgeColor = attendanceStatusColor(entry.status)
-                SessionBadge(
+                StitchStatusPill(
                     label = entry.status.arabicLabel,
                     containerColor = badgeColor.copy(alpha = 0.18f),
                     contentColor = badgeColor,
-                    showPulseDot = false,
                 )
             }
         }
@@ -743,26 +915,26 @@ private fun CompletedRosterRow(
 }
 
 @Composable
-private fun MissedOrCancelledSection(
+private fun MissedOrCancelledWorkspace(
     session: ClassSession,
     createdMakeupSession: ClassSession?,
     onCreateMakeup: () -> Unit,
     onOpenMakeup: (ClassSession) -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                color = MaterialTheme.colorScheme.errorContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -773,32 +945,59 @@ private fun MissedOrCancelledSection(
                     Icon(
                         imageVector = Icons.Outlined.Info,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = if (session.status == ClassSessionStatus.MISSED) {
-                                "سبب فوات الحصة"
-                            } else {
-                                "سبب إلغاء الحصة"
-                            },
+                            text = if (session.status == ClassSessionStatus.MISSED) "سبب فوات الحصة" else "سبب إلغاء الحصة",
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.error,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         Text(
                             text = session.cancellationReason ?: "لم يتم تسجيل سبب محدد.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                     }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MoallemTheme.colors.warningContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.EventRepeat,
+                        contentDescription = null,
+                        tint = MoallemTheme.colors.onWarningContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column {
+                    Text(
+                        text = "إنشاء حصة تعويضية",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "الحصص التعويضية تُنشأ حصريًا من الحصص الفائتة أو الملغاة.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
             if (createdMakeupSession != null) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MoallemTheme.colors.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    color = MoallemTheme.colors.successContainer,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -815,12 +1014,12 @@ private fun MissedOrCancelledSection(
                             Text(
                                 text = "تم جدولة حصة تعويضية",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = MoallemTheme.colors.onSuccessContainer,
                             )
                             Text(
                                 text = "${CalendarCalculator.formatFullArabicDate(createdMakeupSession.date)} • ${createdMakeupSession.timeRangeLabel}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MoallemTheme.colors.onSuccessContainer,
                             )
                         }
                         OutlinedButton(
@@ -863,25 +1062,24 @@ private fun AttendanceMetricTile(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall,
-                color = accent,
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                color = accent,
             )
         }
     }
@@ -1056,7 +1254,7 @@ private fun CancelClassDialog(
 
 @Composable
 fun attendanceStatusColor(status: AttendanceStatus): Color = when (status) {
-    AttendanceStatus.PRESENT -> MoallemTheme.colors.gradeTwo
+    AttendanceStatus.PRESENT -> MoallemTheme.colors.success
     AttendanceStatus.LATE -> MoallemTheme.colors.gradeThree
     AttendanceStatus.ABSENT -> MaterialTheme.colorScheme.error
 }

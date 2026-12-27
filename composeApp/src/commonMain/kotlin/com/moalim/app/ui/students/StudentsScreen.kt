@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,10 +25,11 @@ import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,11 +45,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.domain.model.PaymentStatus
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentRecord
-import com.moalim.app.ui.schedule.SessionBadge
-import com.moalim.app.ui.schedule.accentColor
+import com.moalim.app.ui.components.StitchGradePill
+import com.moalim.app.ui.components.StitchNumericBadge
+import com.moalim.app.ui.components.StitchStatusPill
+import com.moalim.app.ui.components.containerColors
+import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.theme.MoallemTheme
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Students Directory Screen matched to Stitch (`node_9921519253485080896` & `node_14175966396517215216`).
+ */
 @Composable
 fun StudentsScreen(
     onAddStudent: () -> Unit,
@@ -65,20 +69,23 @@ fun StudentsScreen(
         viewModel.refresh()
     }
 
+    val overdueCount = studentsSource.count { it.paymentStatus == PaymentStatus.OVERDUE }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isDesktop = maxWidth >= 840.dp
+        val isDesktop = maxWidth >= 900.dp
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Stitch Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -86,12 +93,12 @@ fun StudentsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "دليل الطلاب",
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = "سجل الطلاب",
+                        style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "${uiState.students.size} طالب مطابق للتصفية",
+                        text = "${studentsSource.size} طالب مسجل • $overdueCount متأخر عن السداد",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -107,64 +114,73 @@ fun StudentsScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.size(6.dp))
-                    Text("إضافة طالب", style = MaterialTheme.typography.labelLarge)
+                    Text("طالب جديد", style = MaterialTheme.typography.labelLarge)
                 }
             }
 
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = viewModel::onSearchQueryChange,
-                placeholder = { Text("ابحث بالاسم أو رقم الهاتف أو رمز QR...") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            // Grade filters
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterPill(
-                    label = "الكل",
-                    selected = uiState.selectedGrade == null,
-                    onClick = { viewModel.selectGrade(null) },
+            // Search & Grade Filter Bar (Stitch rounded-full grade pills)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = viewModel::onSearchQueryChange,
+                    placeholder = { Text("ابحث بالاسم، رقم الطالب، رقم ولي الأمر، أو كود QR...") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MoallemTheme.colors.surfaceContainerLowest,
+                        unfocusedContainerColor = MoallemTheme.colors.surfaceContainerLowest,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                SecondaryGrade.entries.forEach { grade ->
-                    FilterPill(
-                        label = grade.arabicLabel,
-                        selected = uiState.selectedGrade == grade,
-                        onClick = { viewModel.selectGrade(grade) },
-                    )
-                }
-            }
 
-            // Payment status filters
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterPill(
-                    label = "كل الحالات المالية",
-                    selected = uiState.selectedPaymentStatus == null,
-                    onClick = { viewModel.selectPaymentStatus(null) },
-                )
-                PaymentStatus.entries.forEach { status ->
-                    FilterPill(
-                        label = status.arabicLabel,
-                        selected = uiState.selectedPaymentStatus == status,
-                        onClick = { viewModel.selectPaymentStatus(status) },
-                    )
-                }
-            }
+                // Grade Pills
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val allSelected = uiState.selectedGrade == null
+                    Surface(
+                        shape = CircleShape,
+                        color = if (allSelected) MaterialTheme.colorScheme.primary else MoallemTheme.colors.surfaceContainerLowest,
+                        border = if (allSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { viewModel.selectGrade(null) },
+                    ) {
+                        Text(
+                            text = "الكل",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (allSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
 
-            // Group filter chips
-            if (uiState.availableGroups.isNotEmpty()) {
+                    SecondaryGrade.entries.forEach { grade ->
+                        val selected = uiState.selectedGrade == grade
+                        val (bg, fg, dot) = grade.containerColors()
+                        Surface(
+                            shape = CircleShape,
+                            color = bg,
+                            border = if (selected) BorderStroke(2.dp, dot) else null,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { viewModel.selectGrade(grade) },
+                        ) {
+                            Text(
+                                text = grade.shortArabicLabel(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = fg,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+
+                // Payment status & Group filters
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -172,16 +188,38 @@ fun StudentsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     FilterPill(
-                        label = "كل المجموعات",
-                        selected = uiState.selectedGroupId == null,
-                        onClick = { viewModel.selectGroup(null) },
+                        label = "كل الحالات المالية",
+                        selected = uiState.selectedPaymentStatus == null,
+                        onClick = { viewModel.selectPaymentStatus(null) },
                     )
-                    uiState.availableGroups.forEach { group ->
+                    PaymentStatus.entries.forEach { status ->
                         FilterPill(
-                            label = group.displayName,
-                            selected = uiState.selectedGroupId == group.id,
-                            onClick = { viewModel.selectGroup(group.id) },
+                            label = status.arabicLabel,
+                            selected = uiState.selectedPaymentStatus == status,
+                            onClick = { viewModel.selectPaymentStatus(status) },
                         )
+                    }
+                }
+
+                if (uiState.availableGroups.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterPill(
+                            label = "كل المجموعات",
+                            selected = uiState.selectedGroupId == null,
+                            onClick = { viewModel.selectGroup(null) },
+                        )
+                        uiState.availableGroups.forEach { group ->
+                            FilterPill(
+                                label = group.displayName,
+                                selected = uiState.selectedGroupId == group.id,
+                                onClick = { viewModel.selectGroup(group.id) },
+                            )
+                        }
                     }
                 }
             }
@@ -201,9 +239,9 @@ fun StudentsScreen(
                     )
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     uiState.students.forEach { student ->
-                        StudentRowCard(
+                        StitchStudentCard(
                             student = student,
                             groupName = uiState.groupNamesById[student.groupId] ?: "مجموعة غير محددة",
                             onShowQr = { viewModel.openQrDialog(student) },
@@ -238,12 +276,11 @@ fun StudentsScreen(
 }
 
 @Composable
-private fun StudentRowCard(
+private fun StitchStudentCard(
     student: StudentRecord,
     groupName: String,
     onShowQr: () -> Unit,
 ) {
-    val gradeColor = student.grade.accentColor()
     val paymentColors = paymentBadgeColors(student.paymentStatus, isDark = MoallemTheme.colors.isDark)
 
     Surface(
@@ -252,78 +289,115 @@ private fun StudentRowCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(gradeColor),
-            )
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(14.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(
+                Row(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = student.fullName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "${student.grade.arabicLabel} • $groupName",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
                     ) {
+                        Icon(
+                            imageVector = Icons.Outlined.QrCode2,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Phone,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp),
-                            )
                             Text(
-                                text = student.phone,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = student.fullName,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            StitchNumericBadge(text = student.qrCode)
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            StitchGradePill(grade = student.grade)
+                            StitchStatusPill(
+                                label = student.paymentStatus.arabicLabel,
+                                containerColor = paymentColors.first,
+                                contentColor = paymentColors.second,
                             )
                         }
-                        SessionBadge(
-                            label = student.paymentStatus.arabicLabel,
-                            containerColor = paymentColors.first,
-                            contentColor = paymentColors.second,
-                            showPulseDot = false,
-                        )
                     }
                 }
 
-                OutlinedButton(
-                    onClick = onShowQr,
+                Surface(
                     shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onShowQr),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.QrCode2,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "بطاقة QR",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Student & Group Info Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "$groupName • ${student.monthlyFeeEgp} ج.م / شهر",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.QrCode2,
+                        imageVector = Icons.Outlined.Phone,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp),
                     )
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text("QR", style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        text = student.phone,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -338,11 +412,7 @@ private fun FilterPill(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) {
-            MaterialTheme.colorScheme.primary.copy(alpha = if (MoallemTheme.colors.isDark) 0.22f else 0.14f)
-        } else {
-            MoallemTheme.colors.surfaceContainerLow
-        },
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MoallemTheme.colors.surfaceContainerLow,
         border = BorderStroke(
             1.dp,
             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -354,7 +424,11 @@ private fun FilterPill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             maxLines = 1,
         )
@@ -368,18 +442,18 @@ fun paymentBadgeColors(
     PaymentStatus.PAID -> if (isDark) {
         Color(0xFF064E3B) to Color(0xFF6EE7B7)
     } else {
-        Color(0xFFDCFCE7) to Color(0xFF166534)
+        Color(0xFFDCFCE7) to Color(0xFF14532D)
     }
 
     PaymentStatus.PENDING -> if (isDark) {
         Color(0xFF451A03) to Color(0xFFFCD34D)
     } else {
-        Color(0xFFFEF3C7) to Color(0xFF92400E)
+        Color(0xFFFEF3C7) to Color(0xFF78350F)
     }
 
     PaymentStatus.OVERDUE -> if (isDark) {
-        Color(0xFF450A0A) to Color(0xFFFECACA)
+        Color(0xFF7F1D1D) to Color(0xFFFEE2E2)
     } else {
-        Color(0xFFFEE2E2) to Color(0xFF991B1B)
+        Color(0xFFFEF2F2) to Color(0xFF991B1B)
     }
 }

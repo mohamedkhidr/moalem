@@ -8,26 +8,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,10 +37,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudyGroup
-import com.moalim.app.ui.schedule.accentColor
+import com.moalim.app.ui.components.StitchGradePill
+import com.moalim.app.ui.components.StitchNumericBadge
+import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.theme.MoallemTheme
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Groups Directory Screen matched to Stitch (`node_3857531562202417758` background directory):
+ * - Header + primary "+ مجموعة جديدة" CTA
+ * - Segmented Grade Filter Tabs ("الكل", "أولى ثانوي", "ثانية ثانوي", "ثالثة ثانوي")
+ * - 3-Column Desktop / 1-Column Mobile Stitch `card-action` cards with 2-col inner metric tiles.
+ */
 @Composable
 fun GroupsScreen(
     onOpenGroup: (groupId: String) -> Unit,
@@ -66,7 +67,12 @@ fun GroupsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isDesktop = maxWidth >= 840.dp
+        val isDesktop = maxWidth >= 900.dp
+        val columns = when {
+            maxWidth >= 1120.dp -> 3
+            maxWidth >= 720.dp -> 2
+            else -> 1
+        }
 
         Column(
             modifier = Modifier
@@ -82,12 +88,12 @@ fun GroupsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "المجموعات الدراسية",
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = "إدارة المجموعات",
+                        style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "إجمالي ${uiState.groups.size} مجموعات معروضة من ${uiState.totalGroupCount}",
+                        text = "${uiState.totalGroupCount} مجموعات نشطة • معروض ${uiState.groups.size} عبر الصفوف الثانوية",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -104,31 +110,35 @@ fun GroupsScreen(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.size(6.dp))
-                        Text("إضافة مجموعة", style = MaterialTheme.typography.labelLarge)
+                        Text("مجموعة جديدة", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
 
-            // Grade filter chips matching Home Schedule 1:1
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Stitch Segmented Grade Filter Bar
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MoallemTheme.colors.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
-                GradeFilterChip(
-                    label = "الكل",
-                    selected = uiState.selectedGrade == null,
-                    accentDot = null,
-                    onClick = { viewModel.selectGrade(null) },
-                )
-                SecondaryGrade.entries.forEach { grade ->
-                    GradeFilterChip(
-                        label = grade.arabicLabel,
-                        selected = uiState.selectedGrade == grade,
-                        accentDot = grade.accentColor(),
-                        onClick = { viewModel.selectGrade(grade) },
+                Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    GroupGradeTab(
+                        label = "الكل (${uiState.totalGroupCount})",
+                        selected = uiState.selectedGrade == null,
+                        onClick = { viewModel.selectGrade(null) },
                     )
+                    SecondaryGrade.entries.forEach { grade ->
+                        GroupGradeTab(
+                            label = grade.shortArabicLabel(),
+                            selected = uiState.selectedGrade == grade,
+                            onClick = { viewModel.selectGrade(grade) },
+                        )
+                    }
                 }
             }
 
@@ -146,22 +156,22 @@ fun GroupsScreen(
                         modifier = Modifier.padding(24.dp),
                     )
                 }
-            } else if (isDesktop) {
-                val rows = uiState.groups.chunked(2)
+            } else if (columns > 1) {
+                val rows = uiState.groups.chunked(columns)
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    rows.forEach { pair ->
+                    rows.forEach { chunk ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            pair.forEach { group ->
-                                StudyGroupCard(
+                            chunk.forEach { group ->
+                                StitchGroupCard(
                                     group = group,
                                     onClick = { onOpenGroup(group.id) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
-                            if (pair.size == 1) {
+                            repeat(columns - chunk.size) {
                                 Spacer(modifier = Modifier.weight(1f))
                             }
                         }
@@ -170,7 +180,7 @@ fun GroupsScreen(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     uiState.groups.forEach { group ->
-                        StudyGroupCard(
+                        StitchGroupCard(
                             group = group,
                             onClick = { onOpenGroup(group.id) },
                             modifier = Modifier.fillMaxWidth(),
@@ -183,13 +193,11 @@ fun GroupsScreen(
 }
 
 @Composable
-private fun StudyGroupCard(
+private fun StitchGroupCard(
     group: StudyGroup,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gradeColor = group.grade.accentColor()
-
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
@@ -198,100 +206,103 @@ private fun StudyGroupCard(
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(IntrinsicSize.Min),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(gradeColor),
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = group.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = group.grade.arabicLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = gradeColor,
-                    )
-                }
+                StitchGradePill(grade = group.grade)
+                StitchNumericBadge(text = "${group.durationMinutes} دقيقة")
+            }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = "${group.scheduleSummary} • ${group.durationMinutes} دقيقة",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = group.displayName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = group.scheduleSummary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            // 2-Column Inner Metric Tiles (Stitch `card-action`)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MoallemTheme.colors.surfaceContainerLow,
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.People,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "الطلاب",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text = "${group.enrolledStudentCount} طالب",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MoallemTheme.colors.surfaceContainerLow,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Payments,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "${group.monthlyFeeEgp} ج.م / شهر",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MoallemTheme.colors.successContainer,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "الاشتراك الشهري",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MoallemTheme.colors.onSuccessContainer,
+                        )
+                        Text(
+                            text = "${group.monthlyFeeEgp} ج.م",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MoallemTheme.colors.onSuccessContainer,
+                        )
                     }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${group.daysOfWeek.size} حصص أسبوعيًا",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Text(
+                        text = "تفاصيل المجموعة",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
             }
         }
@@ -299,50 +310,27 @@ private fun StudyGroupCard(
 }
 
 @Composable
-private fun GradeFilterChip(
+private fun GroupGradeTab(
     label: String,
     selected: Boolean,
-    accentDot: Color?,
     onClick: () -> Unit,
 ) {
-    val activeColor = accentDot ?: MaterialTheme.colorScheme.primary
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) {
-            activeColor.copy(alpha = if (MoallemTheme.colors.isDark) 0.22f else 0.14f)
-        } else {
-            MoallemTheme.colors.surfaceContainerLow
-        },
-        border = BorderStroke(
-            1.dp,
-            if (selected) activeColor else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (accentDot != null) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(accentDot),
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) {
-                    if (MoallemTheme.colors.isDark) MaterialTheme.colorScheme.onSurface else activeColor
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+        )
     }
 }

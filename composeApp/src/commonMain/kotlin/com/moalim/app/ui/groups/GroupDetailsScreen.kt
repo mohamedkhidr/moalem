@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -19,13 +18,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -37,13 +37,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.ui.components.StitchGradePill
+import com.moalim.app.ui.components.StitchSegmentedTabs
+import com.moalim.app.ui.components.containerColors
 import com.moalim.app.ui.schedule.ClassSessionCard
 import com.moalim.app.ui.schedule.ScheduleFilterBar
-import com.moalim.app.ui.schedule.accentColor
 import com.moalim.app.ui.theme.MoallemTheme
 
+/**
+ * Group Details Screen matched to Stitch (`node_2237690974781302882` & `node_2471626678803286545`):
+ * - Breadcrumb + Grade Pill + Edit Group button
+ * - 3 Stitch KPI Summary Cards (Students, Monthly Sessions, Monthly Revenue)
+ * - 1:1 Home Schedule filter parity (`ScheduleFilterBar` + Stitch `ClassSessionCard`).
+ */
 @Composable
 fun GroupDetailsScreen(
     viewModel: GroupDetailsViewModel,
@@ -66,53 +75,43 @@ fun GroupDetailsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        val isDesktop = maxWidth >= 840.dp
+        val isDesktop = maxWidth >= 900.dp
 
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .widthIn(max = if (isDesktop) 1040.dp else 720.dp)
+                .widthIn(max = if (isDesktop) 1140.dp else 720.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 16.dp),
+                .padding(horizontal = if (isDesktop) 24.dp else 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Stitch Breadcrumb
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onBack)
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "رجوع",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = "المجموعات",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "المجموعات",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                if (group != null) {
                     Text(
-                        text = "تفاصيل المجموعة",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = "/ ${group.displayName}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                }
-
-                if (group != null && onEditGroup != null) {
-                    OutlinedButton(
-                        onClick = { onEditGroup(group.id) },
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text("تعديل المجموعة", style = MaterialTheme.typography.labelLarge)
-                    }
                 }
             }
 
@@ -131,127 +130,119 @@ fun GroupDetailsScreen(
                     )
                 }
             } else {
-                val gradeColor = group.grade.accentColor()
-
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MoallemTheme.colors.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                // Group Header Row
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
                 ) {
                     Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(gradeColor),
-                        )
-                        Text(
-                            text = group.displayName,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = group.grade.arabicLabel,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = gradeColor,
-                        )
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Schedule,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = "${group.scheduleSummary} • ${group.durationMinutes} دقيقة",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Payments,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Text(
-                                    text = "${group.monthlyFeeEgp} ج.م / شهر",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
+                            Text(
+                                text = group.displayName,
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            StitchGradePill(grade = group.grade)
+                        }
+                        Text(
+                            text = "المواعيد الثابتة: ${group.scheduleSummary} • ${group.durationMinutes} دقيقة",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    if (onEditGroup != null) {
+                        OutlinedButton(
+                            onClick = { onEditGroup(group.id) },
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text("تعديل المجموعة", style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
 
-                // Segmented Tabs
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MoallemTheme.colors.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                // 3 Stitch Group Summary KPIs
+                val (gradeBg, gradeFg, _) = group.grade.containerColors()
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        GroupDetailsTab.entries.forEach { tab ->
-                            val selected = tab == uiState.activeTab
-                            Surface(
-                                shape = RoundedCornerShape(9.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .clickable { viewModel.selectTab(tab) },
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = tab.arabicLabel,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    GroupKpiCard(
+                        title = "طلاب المجموعة",
+                        value = "${group.enrolledStudentCount}",
+                        badgeText = "طالب مسجّل",
+                        icon = Icons.Outlined.Groups,
+                        iconBg = gradeBg,
+                        iconFg = gradeFg,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GroupKpiCard(
+                        title = "حصص المجموعة",
+                        value = "${uiState.allGroupSessions.size}",
+                        badgeText = "مطابق للجدول",
+                        icon = Icons.Outlined.CalendarMonth,
+                        iconBg = MaterialTheme.colorScheme.primaryContainer,
+                        iconFg = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    GroupKpiCard(
+                        title = "الاشتراك الشهري",
+                        value = "${group.monthlyFeeEgp} ج.م",
+                        badgeText = uiState.financialSummary?.let { "متوقع ${it.expectedMonthlyRevenueEgp} ج.م" } ?: "",
+                        icon = Icons.Outlined.Payments,
+                        iconBg = MoallemTheme.colors.warningContainer,
+                        iconFg = MoallemTheme.colors.onWarningContainer,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
+
+                // Stitch Segmented Tabs
+                StitchSegmentedTabs(
+                    options = GroupDetailsTab.entries,
+                    selected = uiState.activeTab,
+                    label = { it.arabicLabel },
+                    onSelect = viewModel::selectTab,
+                )
 
                 when (uiState.activeTab) {
                     GroupDetailsTab.CLASSES -> {
-                        // 1:1 Home Schedule filter bar & ClassSessionCard
-                        ScheduleFilterBar(
-                            selectedGrade = null,
-                            onSelectGrade = {},
-                            selectedStatus = uiState.selectedStatusFilter,
-                            onSelectStatus = viewModel::selectStatusFilter,
-                            showGradeFilters = false,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MoallemTheme.colors.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = "تصفية حصص المجموعة (مطابقة للشاشة الرئيسية)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                ScheduleFilterBar(
+                                    selectedGrade = null,
+                                    onSelectGrade = {},
+                                    selectedStatus = uiState.selectedStatusFilter,
+                                    onSelectStatus = viewModel::selectStatusFilter,
+                                    showGradeFilters = false,
+                                )
+                            }
+                        }
 
                         if (uiState.filteredSessions.isEmpty()) {
                             Surface(
@@ -286,11 +277,11 @@ fun GroupDetailsScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
@@ -300,36 +291,33 @@ fun GroupDetailsScreen(
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                     Text(
-                                        text = "الطلاب المسجلون (${uiState.enrolledStudents.size})",
+                                        text = "قائمة طلاب المجموعة (${uiState.enrolledStudents.size})",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
-
-                                uiState.enrolledStudents.forEach { student ->
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MoallemTheme.colors.surfaceContainerLow,
-                                        modifier = Modifier.fillMaxWidth(),
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                uiState.enrolledStudents.forEachIndexed { index, student ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                text = student.studentName,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                            Text(
-                                                text = student.qrCode,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
+                                        Text(
+                                            text = student.studentName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = student.qrCode,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    if (index < uiState.enrolledStudents.lastIndex) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                     }
                                 }
                             }
@@ -340,7 +328,7 @@ fun GroupDetailsScreen(
                         uiState.financialSummary?.let { finance ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 GroupFinanceTile(
                                     label = "المتوقع شهريًا",
@@ -351,7 +339,7 @@ fun GroupDetailsScreen(
                                 GroupFinanceTile(
                                     label = "المحصّل",
                                     value = "${finance.collectedRevenueEgp} ج.م",
-                                    accent = MoallemTheme.colors.gradeTwo,
+                                    accent = MoallemTheme.colors.success,
                                     modifier = Modifier.weight(1f),
                                 )
                                 GroupFinanceTile(
@@ -370,6 +358,67 @@ fun GroupDetailsScreen(
 }
 
 @Composable
+private fun GroupKpiCard(
+    title: String,
+    value: String,
+    badgeText: String,
+    icon: ImageVector,
+    iconBg: Color,
+    iconFg: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MoallemTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (badgeText.isNotBlank()) {
+                Text(
+                    text = badgeText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun GroupFinanceTile(
     label: String,
     value: String,
@@ -377,25 +426,24 @@ private fun GroupFinanceTile(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MoallemTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier,
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                color = accent,
-            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                color = accent,
             )
         }
     }

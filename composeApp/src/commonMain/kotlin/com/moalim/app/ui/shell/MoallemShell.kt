@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +26,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,8 +56,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.data.repository.StudentsRepository
 import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
+import com.moalim.app.domain.model.PaymentStatus
 import com.moalim.app.navigation.AddExceptionalClassRoute
 import com.moalim.app.navigation.AddStudentRoute
 import com.moalim.app.navigation.AttendanceRoute
@@ -76,6 +77,8 @@ import com.moalim.app.ui.attendance.AttendanceScreen
 import com.moalim.app.ui.attendance.AttendanceViewModel
 import com.moalim.app.ui.classdetail.ClassDetailScreen
 import com.moalim.app.ui.classdetail.ClassDetailViewModel
+import com.moalim.app.ui.components.StitchNumericBadge
+import com.moalim.app.ui.components.shortArabicLabel
 import com.moalim.app.ui.groups.GroupDetailsScreen
 import com.moalim.app.ui.groups.GroupDetailsViewModel
 import com.moalim.app.ui.groups.GroupFormScreen
@@ -89,21 +92,26 @@ import com.moalim.app.ui.statistics.StatisticsScreen
 import com.moalim.app.ui.students.AddStudentScreen
 import com.moalim.app.ui.students.StudentsScreen
 import com.moalim.app.ui.theme.MoallemTheme
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
 import moalim.composeapp.generated.resources.Res
 import moalim.composeapp.generated.resources.app_name
-import moalim.composeapp.generated.resources.live_class_pill
 import moalim.composeapp.generated.resources.nav_settings
 import moalim.composeapp.generated.resources.nav_statistics
 import moalim.composeapp.generated.resources.teacher_badge
 import moalim.composeapp.generated.resources.toggle_theme_dark
 import moalim.composeapp.generated.resources.toggle_theme_light
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 private val DESKTOP_BREAKPOINT = 840.dp
 
+/**
+ * Adaptive RTL Navigation Shell matched to Stitch:
+ * - Desktop (`node_11184677409735693312`): Browser-style raised tabs on `surfaceContainerLow`,
+ *   overdue payments badge, detailed live session pill, teacher badge, and theme toggle.
+ * - Mobile (`node_17662694448777027267`): Crisp top header + fixed bottom navigation bar with bottom clearance.
+ */
 @Composable
 fun MoallemShell(
     isDarkTheme: Boolean,
@@ -113,11 +121,14 @@ fun MoallemShell(
     onSignOut: (() -> Unit)? = null,
     navController: NavHostController = rememberNavController(),
     scheduleRepository: ScheduleRepository = koinInject(),
+    studentsRepository: StudentsRepository = koinInject(),
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val allSessions by scheduleRepository.sessions.collectAsStateWithLifecycle()
+    val allStudents by studentsRepository.students.collectAsStateWithLifecycle()
     val liveSession = allSessions.firstOrNull { it.status == ClassSessionStatus.LIVE }
+    val overdueCount = allStudents.count { it.paymentStatus == PaymentStatus.OVERDUE }
 
     val activeDestination = when {
         currentDestination?.hasRoute<GroupsRoute>() == true ||
@@ -152,11 +163,12 @@ fun MoallemShell(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 if (isDesktopLayout) {
-                    DesktopTopBar(
+                    DesktopBrowserTabHeader(
                         activeDestination = activeDestination,
                         isDarkTheme = isDarkTheme,
                         teacherBadgeText = teacherBadgeText,
                         liveSession = liveSession,
+                        overdueCount = overdueCount,
                         onOpenLiveClass = { session ->
                             navController.navigate(ClassDetailRoute(session.id)) {
                                 launchSingleTop = true
@@ -167,9 +179,10 @@ fun MoallemShell(
                         onOpenSettings = { navigateTo(TopLevelDestination.SETTINGS) },
                     )
                 } else {
-                    MobileTopBar(
+                    MobileTopHeader(
                         activeDestination = activeDestination,
                         isDarkTheme = isDarkTheme,
+                        teacherBadgeText = teacherBadgeText,
                         onToggleTheme = onToggleTheme,
                         onOpenStatistics = { navigateTo(TopLevelDestination.STATISTICS) },
                         onOpenSettings = { navigateTo(TopLevelDestination.SETTINGS) },
@@ -180,6 +193,7 @@ fun MoallemShell(
                 if (!isDesktopLayout) {
                     MobileBottomNavigationBar(
                         activeDestination = activeDestination,
+                        overdueCount = overdueCount,
                         onSelectDestination = ::navigateTo,
                     )
                 }
@@ -312,43 +326,51 @@ fun MoallemShell(
 }
 
 @Composable
-private fun DesktopTopBar(
+private fun DesktopBrowserTabHeader(
     activeDestination: TopLevelDestination,
     isDarkTheme: Boolean,
     teacherBadgeText: String?,
     liveSession: ClassSession?,
+    overdueCount: Int,
     onOpenLiveClass: (ClassSession) -> Unit,
     onSelectDestination: (TopLevelDestination) -> Unit,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Surface(
-        color = MoallemTheme.colors.surfaceContainerLowest,
+        color = MoallemTheme.colors.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(start = 24.dp, end = 24.dp, top = 10.dp),
+                verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    BrandMark()
+                    Box(modifier = Modifier.padding(bottom = 10.dp)) {
+                        BrandMark()
+                    }
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         TopLevelDestination.desktopTabs.forEach { destination ->
                             val selected = destination == activeDestination
-                            DesktopTabItem(
+                            BrowserTabItem(
                                 label = destination.desktopLabel,
                                 icon = destination.icon(),
                                 selected = selected,
+                                badgeCount = if (destination == TopLevelDestination.PAYMENTS && overdueCount > 0) {
+                                    overdueCount
+                                } else {
+                                    null
+                                },
                                 onClick = { onSelectDestination(destination) },
                             )
                         }
@@ -356,11 +378,13 @@ private fun DesktopTopBar(
                 }
 
                 Row(
+                    modifier = Modifier.padding(bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (liveSession != null) {
-                        LiveClassPill(
+                        StitchLiveSessionPill(
+                            liveSession = liveSession,
                             onClick = { onOpenLiveClass(liveSession) },
                         )
                     }
@@ -381,9 +405,97 @@ private fun DesktopTopBar(
 }
 
 @Composable
-private fun MobileTopBar(
+private fun BrowserTabItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    badgeCount: Int?,
+    onClick: () -> Unit,
+) {
+    val tabShape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+    Surface(
+        shape = tabShape,
+        color = if (selected) MaterialTheme.colorScheme.background else Color.Transparent,
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        modifier = Modifier
+            .clip(tabShape)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                maxLines = 1,
+            )
+            if (badgeCount != null) {
+                StitchNumericBadge(
+                    text = badgeCount.toString(),
+                    containerColor = MoallemTheme.colors.warningContainer,
+                    contentColor = MoallemTheme.colors.onWarningContainer,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StitchLiveSessionPill(
+    liveSession: ClassSession,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = CircleShape,
+        color = MoallemTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(MoallemTheme.colors.success),
+            )
+            Text(
+                text = "جارية: ${liveSession.grade.shortArabicLabel()} — ${liveSession.startTimeLabel}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MobileTopHeader(
     activeDestination: TopLevelDestination,
     isDarkTheme: Boolean,
+    teacherBadgeText: String?,
     onToggleTheme: () -> Unit,
     onOpenStatistics: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -404,7 +516,46 @@ private fun MobileTopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                BrandMark()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.School,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = when (activeDestination) {
+                                TopLevelDestination.SCHEDULE -> "جدول الحصص"
+                                TopLevelDestination.GROUPS -> "المجموعات"
+                                TopLevelDestination.STUDENTS -> "الطلاب"
+                                TopLevelDestination.PAYMENTS -> "المالية"
+                                TopLevelDestination.STATISTICS -> "الإحصائيات"
+                                TopLevelDestination.SETTINGS -> "الإعدادات"
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = teacherBadgeText ?: stringResource(Res.string.teacher_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -446,6 +597,7 @@ private fun MobileTopBar(
 @Composable
 private fun MobileBottomNavigationBar(
     activeDestination: TopLevelDestination,
+    overdueCount: Int,
     onSelectDestination: (TopLevelDestination) -> Unit,
 ) {
     Surface(
@@ -461,14 +613,32 @@ private fun MobileBottomNavigationBar(
             ) {
                 TopLevelDestination.mobileTabs.forEach { destination ->
                     val selected = destination == activeDestination
+                    val showOverdueBadge = destination == TopLevelDestination.PAYMENTS && overdueCount > 0
                     NavigationBarItem(
                         selected = selected,
                         onClick = { onSelectDestination(destination) },
                         icon = {
-                            Icon(
-                                imageVector = destination.icon(),
-                                contentDescription = destination.mobileLabel,
-                            )
+                            if (showOverdueBadge) {
+                                BadgedBox(
+                                    badge = {
+                                        StitchNumericBadge(
+                                            text = overdueCount.toString(),
+                                            containerColor = MoallemTheme.colors.warningContainer,
+                                            contentColor = MoallemTheme.colors.onWarningContainer,
+                                        )
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = destination.icon(),
+                                        contentDescription = destination.mobileLabel,
+                                    )
+                                }
+                            } else {
+                                Icon(
+                                    imageVector = destination.icon(),
+                                    contentDescription = destination.mobileLabel,
+                                )
+                            }
                         },
                         label = {
                             Text(
@@ -481,7 +651,7 @@ private fun MobileBottomNavigationBar(
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MoallemTheme.colors.surfaceContainerLow,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
@@ -496,11 +666,11 @@ private fun MobileBottomNavigationBar(
 private fun BrandMark() {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(32.dp)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
@@ -509,98 +679,14 @@ private fun BrandMark() {
                 imageVector = Icons.Outlined.School,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
         Text(
             text = stringResource(Res.string.app_name),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-    }
-}
-
-@Composable
-private fun DesktopTabItem(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) {
-            MoallemTheme.colors.surfaceContainerLow
-        } else {
-            MoallemTheme.colors.surfaceContainerLowest
-        },
-        border = if (selected) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
-        } else {
-            null
-        },
-        modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LiveClassPill(
-    onClick: () -> Unit,
-) {
-    Surface(
-        shape = CircleShape,
-        color = MoallemTheme.colors.livePillContainer,
-        modifier = Modifier
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(MoallemTheme.colors.livePillContent),
-            )
-            Text(
-                text = stringResource(Res.string.live_class_pill),
-                style = MaterialTheme.typography.labelMedium,
-                color = MoallemTheme.colors.livePillContent,
-                maxLines = 1,
-            )
-        }
     }
 }
 
@@ -627,8 +713,8 @@ private fun TeacherBadge(
     onClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MoallemTheme.colors.surfaceContainerLow,
+        shape = RoundedCornerShape(10.dp),
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MoallemTheme.colors.surfaceContainerLowest,
         border = BorderStroke(
             width = 1.dp,
             color = if (isSelected) {
@@ -638,24 +724,28 @@ private fun TeacherBadge(
             },
         ),
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Person,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
             Text(
                 text = badgeText,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
                 maxLines = 1,
             )
         }

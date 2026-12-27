@@ -46,8 +46,10 @@ class ComposeAppCommonTest {
         assertEquals(Color(0xFFCBD5E1), MoallemPalette.DarkOnSurfaceVariant)
         assertEquals(Color(0xFF94A3B8), MoallemPalette.DarkOutline)
 
-        assertEquals(Color(0xFFF6F8FB), MoallemPalette.LightBackground)
-        assertEquals(Color(0xFF2563EB), MoallemPalette.LightPrimary)
+        assertEquals(Color(0xFFF7F8FA), MoallemPalette.LightBackground)
+        assertEquals(Color(0xFF0037B0), MoallemPalette.LightPrimary)
+        assertEquals(Color(0xFFEFF4FF), MoallemPalette.LightPrimaryContainer)
+        assertEquals(Color(0xFF1E3A8A), MoallemPalette.DarkPrimaryContainer)
         assertEquals(Color(0xFF0F172A), MoallemPalette.LightOnSurface)
         assertEquals(Color(0xFF475569), MoallemPalette.LightOnSurfaceVariant)
 
