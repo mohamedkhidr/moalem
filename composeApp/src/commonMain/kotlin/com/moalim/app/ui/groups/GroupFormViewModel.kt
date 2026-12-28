@@ -2,6 +2,7 @@ package com.moalim.app.ui.groups
 
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.GroupsRepository
+import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.validation.AuthValidator
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ data class GroupFormUiState(
 class GroupFormViewModel(
     private val groupId: String?,
     private val groupsRepository: GroupsRepository,
+    private val scheduleRepository: ScheduleRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<GroupFormUiState> = _uiState.asStateFlow()
@@ -92,6 +94,7 @@ class GroupFormViewModel(
             durationMinutes = current.durationMinutes,
             monthlyFeeEgp = parsedFee!!,
         )
+        scheduleRepository?.syncGroupSchedule(saved)
         _uiState.update { it.copy(savedGroupId = saved.id) }
         return true
     }

@@ -2,6 +2,7 @@ package com.moalim.app.ui.students
 
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.GroupsRepository
+import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.data.repository.StudentsRepository
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentRecord
@@ -33,6 +34,7 @@ data class AddStudentUiState(
 class AddStudentViewModel(
     private val studentsRepository: StudentsRepository,
     private val groupsRepository: GroupsRepository,
+    private val scheduleRepository: ScheduleRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<AddStudentUiState> = _uiState.asStateFlow()
@@ -97,6 +99,7 @@ class AddStudentViewModel(
             groupId = group.id,
             monthlyFeeEgp = group.monthlyFeeEgp,
         )
+        scheduleRepository?.syncStudentToGroupSessions(saved)
         _uiState.update { it.copy(savedStudent = saved) }
         return true
     }

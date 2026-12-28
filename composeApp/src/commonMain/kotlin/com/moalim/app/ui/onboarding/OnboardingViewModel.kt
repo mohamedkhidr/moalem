@@ -1,12 +1,15 @@
 package com.moalim.app.ui.onboarding
 
 import androidx.lifecycle.ViewModel
+import com.moalim.app.data.repository.GroupsRepository
+import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.domain.model.SecondaryGrade
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.datetime.DayOfWeek
 
 data class OnboardingUiState(
     val currentStep: Int = 0,
@@ -46,6 +49,8 @@ data class OnboardingUiState(
 
 class OnboardingViewModel(
     private val sessionRepository: SessionRepository,
+    private val groupsRepository: GroupsRepository? = null,
+    private val scheduleRepository: ScheduleRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
@@ -127,6 +132,19 @@ class OnboardingViewModel(
             subject = current.subject,
             identifier = SessionRepository.DEFAULT_TEACHER_PHONE,
         )
+        val parsedFee = current.firstGroupFee.trim().toIntOrNull()
+        if (groupsRepository != null && (current.firstGroupName.isNotBlank() || (parsedFee != null && parsedFee > 0))) {
+            val savedGroup = groupsRepository.saveGroup(
+                groupId = null,
+                name = current.firstGroupName,
+                grade = current.firstGroupGrade,
+                daysOfWeek = setOf(DayOfWeek.SATURDAY, DayOfWeek.TUESDAY),
+                startTimeLabel = "04:00 م",
+                durationMinutes = 90,
+                monthlyFeeEgp = parsedFee?.takeIf { it > 0 } ?: 400,
+            )
+            scheduleRepository?.syncGroupSchedule(savedGroup)
+        }
         sessionRepository.completeOnboarding()
         _uiState.update { it.copy(isCompleted = true) }
     }

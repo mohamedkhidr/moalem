@@ -57,20 +57,20 @@ val sharedModule: Module = module {
         )
     }
     viewModelOf(::ThemeViewModel)
-    viewModelOf(::OnboardingViewModel)
+    viewModel { OnboardingViewModel(get(), get(), get()) }
     viewModelOf(::AuthViewModel)
     viewModel { ScheduleViewModel(get(), get(), get()) }
     viewModelOf(::AddExceptionalClassViewModel)
     viewModelOf(::GroupsViewModel)
     viewModelOf(::StudentsViewModel)
-    viewModelOf(::AddStudentViewModel)
+    viewModel { AddStudentViewModel(get(), get(), get()) }
     viewModelOf(::PaymentsViewModel)
     viewModelOf(::StatisticsViewModel)
     viewModel { SettingsViewModel(get(), get(), get()) }
     viewModel { (classId: String) -> ClassDetailViewModel(classId, get(), get()) }
     viewModel { (classId: String) -> AttendanceViewModel(classId, get()) }
     viewModel { (groupId: String) -> GroupDetailsViewModel(groupId, get(), get()) }
-    viewModel { (groupId: String?) -> GroupFormViewModel(groupId, get()) }
+    viewModel { (groupId: String?) -> GroupFormViewModel(groupId, get(), get()) }
 }
 
 fun initKoin(appDeclaration: KoinAppDeclaration = {}) {

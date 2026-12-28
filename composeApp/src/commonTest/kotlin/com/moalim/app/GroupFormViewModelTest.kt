@@ -1,9 +1,18 @@
 package com.moalim.app
 
 import com.moalim.app.data.repository.InMemoryGroupsRepository
+import com.moalim.app.data.repository.InMemoryScheduleRepository
+import com.moalim.app.data.repository.InMemoryStudentsRepository
+import com.moalim.app.domain.model.ClassContentType
+import com.moalim.app.domain.model.ClassSessionStatus
+import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.domain.model.SecondaryGrade
+import com.moalim.app.domain.schedule.DateProvider
 import com.moalim.app.ui.groups.GroupFormViewModel
+import com.moalim.app.ui.schedule.ScheduleViewModel
+import com.moalim.app.ui.students.AddStudentViewModel
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -59,5 +68,138 @@ class GroupFormViewModelTest {
         val updated = repo.getGroupById("grp-1a")!!
         assertEquals(520, updated.monthlyFeeEgp)
         assertTrue(DayOfWeek.FRIDAY in updated.daysOfWeek)
+    }
+
+    @Test
+    fun creatingNewGroupReflectsIntendedClassesOnCalendarAndSyncsNewStudents() {
+        val monday = LocalDate(2026, 4, 20)
+        val dateProvider = object : DateProvider {
+            override fun today(): LocalDate = monday
+        }
+        val groupsRepo = InMemoryGroupsRepository(seedData = false)
+        val studentsRepo = InMemoryStudentsRepository(seedData = false)
+        val scheduleRepo = InMemoryScheduleRepository(
+            dateProvider = dateProvider,
+            seedData = false,
+            studentsRepository = studentsRepo,
+        )
+        val scheduleVm = ScheduleViewModel(scheduleRepo, dateProvider, groupsRepo)
+
+        val formVm = GroupFormViewModel(
+            groupId = null,
+            groupsRepository = groupsRepo,
+            scheduleRepository = scheduleRepo,
+        )
+        formVm.onNameChange("مجموعة التفوق")
+        formVm.onGradeChange(SecondaryGrade.GRADE_THREE)
+        // Clear default Sat & Tue, select Monday & Friday
+        formVm.toggleDay(DayOfWeek.SATURDAY)
+        formVm.toggleDay(DayOfWeek.TUESDAY)
+        formVm.toggleDay(DayOfWeek.MONDAY)
+        formVm.toggleDay(DayOfWeek.FRIDAY)
+        formVm.onStartTimeChange("04:00 م")
+        formVm.onDurationChange(90)
+        formVm.onMonthlyFeeChange("500")
+
+        assertTrue(formVm.submit())
+        val groupId = formVm.uiState.value.savedGroupId!!
+        val sessions = scheduleRepo.sessions.value
+        assertTrue(sessions.isNotEmpty())
+        assertTrue(sessions.all { it.groupId == groupId })
+        assertTrue(sessions.all { it.type == ClassSessionType.REGULAR })
+        assertTrue(sessions.all { it.status == ClassSessionStatus.UPCOMING })
+        assertTrue(sessions.all { it.date.dayOfWeek == DayOfWeek.MONDAY || it.date.dayOfWeek == DayOfWeek.FRIDAY })
+        assertTrue(sessions.all { it.startTimeLabel == "04:00 م" && it.endTimeLabel == "05:30 م" })
+
+        scheduleVm.refresh()
+        assertEquals(1, scheduleVm.uiState.value.selectedDaySessions.size)
+        assertEquals(monday, scheduleVm.uiState.value.selectedDaySessions.first().date)
+        assertTrue(LocalDate(2026, 4, 24) in scheduleVm.uiState.value.sessionsByDate)
+
+        // Adding a student to the group reflects in the upcoming scheduled classes roster
+        val addStudentVm = AddStudentViewModel(studentsRepo, groupsRepo, scheduleRepo)
+        addStudentVm.onGradeChange(SecondaryGrade.GRADE_THREE)
+        addStudentVm.onFullNameChange("يوسف محمود")
+        addStudentVm.onPhoneChange("01012345678")
+        addStudentVm.onParentPhoneChange("01087654321")
+        assertTrue(addStudentVm.submit())
+
+        val firstSession = scheduleRepo.sessions.value.first()
+        assertEquals(1, firstSession.studentCount)
+        assertEquals(listOf("يوسف محمود"), scheduleRepo.getAttendanceForClass(firstSession.id).map { it.studentName })
+    }
+
+    @Test
+    fun editingGroupUpdatesFutureScheduledClassesWhilePreservingCompletedAndExceptional() {
+        val monday = LocalDate(2026, 4, 20)
+        val dateProvider = object : DateProvider {
+            override fun today(): LocalDate = monday
+        }
+        val groupsRepo = InMemoryGroupsRepository(seedData = false)
+        val studentsRepo = InMemoryStudentsRepository(seedData = false)
+        val scheduleRepo = InMemoryScheduleRepository(
+            dateProvider = dateProvider,
+            seedData = false,
+            studentsRepository = studentsRepo,
+        )
+
+        val createVm = GroupFormViewModel(null, groupsRepo, scheduleRepo)
+        createVm.onNameChange("المجموعة الأولى")
+        createVm.toggleDay(DayOfWeek.SATURDAY)
+        createVm.toggleDay(DayOfWeek.TUESDAY)
+        createVm.toggleDay(DayOfWeek.MONDAY)
+        createVm.toggleDay(DayOfWeek.THURSDAY)
+        createVm.onMonthlyFeeChange("400")
+        assertTrue(createVm.submit())
+        val groupId = createVm.uiState.value.savedGroupId!!
+        val group = groupsRepo.getGroupById(groupId)!!
+
+        val todaySession = scheduleRepo.sessions.value.first { it.date == monday }
+        assertTrue(scheduleRepo.completeClass(todaySession.id, "الدرس الأول"))
+        val exceptional = scheduleRepo.createExceptionalClass(
+            group = group,
+            date = LocalDate(2026, 4, 22),
+            startTimeLabel = "02:00 م",
+            endTimeLabel = "03:30 م",
+            topicNote = "حصة إضافية",
+            contentType = ClassContentType.EXPLANATION,
+        )
+
+        // Edit group schedule to Sunday & Tuesday at 06:00 م for 120 mins
+        val editVm = GroupFormViewModel(groupId, groupsRepo, scheduleRepo)
+        editVm.onNameChange("المجموعة المحدثة")
+        editVm.toggleDay(DayOfWeek.MONDAY)
+        editVm.toggleDay(DayOfWeek.THURSDAY)
+        editVm.toggleDay(DayOfWeek.SUNDAY)
+        editVm.toggleDay(DayOfWeek.TUESDAY)
+        editVm.onStartTimeChange("06:00 م")
+        editVm.onDurationChange(120)
+        assertTrue(editVm.submit())
+
+        val allSessions = scheduleRepo.sessions.value
+        val preservedCompleted = allSessions.firstOrNull { it.id == todaySession.id }
+        assertNotNull(preservedCompleted)
+        assertEquals(ClassSessionStatus.COMPLETED, preservedCompleted.status)
+        assertEquals("المجموعة المحدثة", preservedCompleted.groupName)
+
+        val preservedExceptional = allSessions.firstOrNull { it.id == exceptional.id }
+        assertNotNull(preservedExceptional)
+        assertEquals(ClassSessionType.EXCEPTIONAL, preservedExceptional.type)
+
+        val upcomingScheduled = allSessions.filter {
+            it.type == ClassSessionType.REGULAR && it.status == ClassSessionStatus.UPCOMING
+        }
+        assertTrue(upcomingScheduled.isNotEmpty())
+        assertTrue(upcomingScheduled.all { it.date.dayOfWeek == DayOfWeek.SUNDAY || it.date.dayOfWeek == DayOfWeek.TUESDAY })
+        assertTrue(upcomingScheduled.all { it.startTimeLabel == "06:00 م" && it.endTimeLabel == "08:00 م" })
+    }
+
+    @Test
+    fun computeEndTimeLabelHandlesMorningNoonAfternoonAndMidnightWrap() {
+        assertEquals("05:30 م", InMemoryScheduleRepository.computeEndTimeLabel("04:00 م", 90))
+        assertEquals("12:30 م", InMemoryScheduleRepository.computeEndTimeLabel("11:00 ص", 90))
+        assertEquals("01:00 م", InMemoryScheduleRepository.computeEndTimeLabel("12:00 م", 60))
+        assertEquals("12:30 ص", InMemoryScheduleRepository.computeEndTimeLabel("11:30 م", 60))
+        assertEquals("01:30 ص", InMemoryScheduleRepository.computeEndTimeLabel("12:00 ص", 90))
     }
 }

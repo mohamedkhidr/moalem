@@ -8,9 +8,11 @@ import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.domain.model.QrCheckInResult
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentAttendanceEntry
+import com.moalim.app.domain.model.StudentRecord
 import com.moalim.app.domain.model.StudyGroup
 import com.moalim.app.domain.schedule.CalendarCalculator
 import com.moalim.app.domain.schedule.DateProvider
+import com.moalim.app.domain.validation.AuthValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -64,10 +66,24 @@ interface ScheduleRepository {
         topicNote: String? = null,
         contentType: ClassContentType = ClassContentType.EXPLANATION,
     ): ClassSession
+
+    /**
+     * Generates/refreshes upcoming recurring [ClassSessionType.REGULAR] sessions on the calendar
+     * for [group] based on its [StudyGroup.daysOfWeek], [StudyGroup.startTimeLabel], and
+     * [StudyGroup.durationMinutes], while preserving any completed/live/cancelled/exceptional/makeup
+     * sessions.
+     */
+    fun syncGroupSchedule(group: StudyGroup)
+
+    /**
+     * Adds a newly enrolled [student] to the attendance roster of upcoming/live sessions
+     * belonging to [student.groupId].
+     */
+    fun syncStudentToGroupSessions(student: StudentRecord)
 }
 
 class InMemoryScheduleRepository(
-    dateProvider: DateProvider,
+    private val dateProvider: DateProvider,
     private val seedData: Boolean = true,
     private val studentsRepository: StudentsRepository? = null,
 ) : ScheduleRepository {
@@ -302,6 +318,129 @@ class InMemoryScheduleRepository(
         return session
     }
 
+    override fun syncGroupSchedule(group: StudyGroup) {
+        val today = dateProvider.today()
+        val endTimeLabel = computeEndTimeLabel(group.startTimeLabel, group.durationMinutes)
+        val idPrefix = "cls-sched-${group.id}-"
+
+        val enrolledRoster = studentsRepository?.students?.value
+            ?.filter { it.groupId == group.id }
+            ?.map { student ->
+                StudentAttendanceEntry(
+                    studentId = student.id,
+                    studentName = student.fullName,
+                    qrCode = student.qrCode,
+                    status = AttendanceStatus.ABSENT,
+                )
+            }
+            .orEmpty()
+
+        val currentSessions = _sessions.value
+        val replacedIds = currentSessions
+            .filter {
+                it.groupId == group.id &&
+                    it.id.startsWith(idPrefix) &&
+                    it.type == ClassSessionType.REGULAR &&
+                    it.status == ClassSessionStatus.UPCOMING
+            }
+            .map { it.id }
+            .toSet()
+
+        val preservedSessions = currentSessions
+            .filterNot { it.id in replacedIds }
+            .map { session ->
+                if (session.groupId == group.id && session.type != ClassSessionType.MAKEUP) {
+                    session.copy(
+                        groupName = group.displayName,
+                        grade = group.grade,
+                    )
+                } else {
+                    session
+                }
+            }
+
+        val occupiedScheduledDates = preservedSessions
+            .filter { it.groupId == group.id && it.type == ClassSessionType.REGULAR }
+            .map { it.date }
+            .toSet()
+
+        val generatedSessions = mutableListOf<ClassSession>()
+        val existingAttendance = _attendanceByClass.value
+        val newAttendanceEntries = mutableMapOf<String, List<StudentAttendanceEntry>>()
+
+        if (group.daysOfWeek.isNotEmpty()) {
+            for (offset in 0..SCHEDULE_HORIZON_DAYS) {
+                val date = today.plus(offset, DateTimeUnit.DAY)
+                if (date.dayOfWeek !in group.daysOfWeek) continue
+                if (date in occupiedScheduledDates) continue
+
+                val sessionId = "$idPrefix$date"
+                val roster = existingAttendance[sessionId]?.takeIf { it.isNotEmpty() } ?: enrolledRoster
+                generatedSessions += ClassSession(
+                    id = sessionId,
+                    groupId = group.id,
+                    groupName = group.displayName,
+                    grade = group.grade,
+                    date = date,
+                    startTimeLabel = group.startTimeLabel,
+                    endTimeLabel = endTimeLabel,
+                    studentCount = maxOf(group.enrolledStudentCount, roster.size),
+                    status = ClassSessionStatus.UPCOMING,
+                    type = ClassSessionType.REGULAR,
+                    contentType = ClassContentType.EXPLANATION,
+                    topicNote = null,
+                )
+                newAttendanceEntries[sessionId] = roster
+            }
+        }
+
+        _attendanceByClass.update { map ->
+            (map - replacedIds) + newAttendanceEntries
+        }
+        _sessions.value = (preservedSessions + generatedSessions)
+            .sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+    }
+
+    override fun syncStudentToGroupSessions(student: StudentRecord) {
+        val targetSessions = _sessions.value.filter {
+            it.groupId == student.groupId &&
+                (it.status == ClassSessionStatus.UPCOMING || it.status == ClassSessionStatus.LIVE)
+        }
+        if (targetSessions.isEmpty()) return
+
+        val updatedCounts = mutableMapOf<String, Int>()
+        _attendanceByClass.update { map ->
+            val mutable = map.toMutableMap()
+            targetSessions.forEach { session ->
+                val currentRoster = mutable[session.id].orEmpty()
+                if (currentRoster.none { it.studentId == student.id }) {
+                    val updatedRoster = currentRoster + StudentAttendanceEntry(
+                        studentId = student.id,
+                        studentName = student.fullName,
+                        qrCode = student.qrCode,
+                        status = AttendanceStatus.ABSENT,
+                    )
+                    mutable[session.id] = updatedRoster
+                    updatedCounts[session.id] = updatedRoster.size
+                }
+            }
+            mutable
+        }
+
+        if (updatedCounts.isNotEmpty()) {
+            _sessions.update { list ->
+                list.map { session ->
+                    val newCount = updatedCounts[session.id]
+                    if (newCount != null) {
+                        session.copy(studentCount = maxOf(session.studentCount, newCount))
+                    } else {
+                        session
+                    }
+                }
+            }
+        }
+    }
+
     private fun updateSession(classId: String, transform: (ClassSession) -> ClassSession) {
         _sessions.update { list ->
             list.map { session ->
@@ -310,7 +449,43 @@ class InMemoryScheduleRepository(
         }
     }
 
-    private companion object {
+    companion object {
+        const val SCHEDULE_HORIZON_DAYS: Int = 180
+
+        fun computeEndTimeLabel(startTimeLabel: String, durationMinutes: Int): String {
+            val normalized = AuthValidator.normalizeDigits(startTimeLabel.trim())
+            val timeMatch = Regex("""(\d{1,2}):(\d{2})""").find(normalized)
+                ?: return startTimeLabel.trim()
+            val rawHour = timeMatch.groupValues[1].toIntOrNull() ?: return startTimeLabel.trim()
+            val rawMinute = timeMatch.groupValues[2].toIntOrNull() ?: return startTimeLabel.trim()
+
+            val isPm = normalized.contains("م") || normalized.contains("PM", ignoreCase = true)
+            val isAm = normalized.contains("ص") || normalized.contains("AM", ignoreCase = true)
+
+            val hour24 = when {
+                isPm -> if (rawHour % 12 == 0) 12 else (rawHour % 12) + 12
+                isAm -> if (rawHour % 12 == 0) 0 else rawHour % 12
+                else -> rawHour % 24
+            }
+            val totalMinutes = ((hour24 * 60 + rawMinute + durationMinutes) % (24 * 60) + (24 * 60)) % (24 * 60)
+            val endHour24 = totalMinutes / 60
+            val endMinute = totalMinutes % 60
+
+            val useEnglishMeridiem = !normalized.contains("ص") && !normalized.contains("م") &&
+                (normalized.contains("AM", ignoreCase = true) || normalized.contains("PM", ignoreCase = true))
+            val endIsPm = endHour24 >= 12
+            val endHour12 = when (val h = endHour24 % 12) {
+                0 -> 12
+                else -> h
+            }
+            val hh = endHour12.toString().padStart(2, '0')
+            val mm = endMinute.toString().padStart(2, '0')
+            val suffix = when {
+                useEnglishMeridiem -> if (endIsPm) "PM" else "AM"
+                else -> if (endIsPm) "م" else "ص"
+            }
+            return "$hh:$mm $suffix"
+        }
         val BASE_STUDENTS = listOf(
             Triple("stu-101", "يوسف أحمد علي", "MOALLEM-STU-101"),
             Triple("stu-102", "مريم خالد حسن", "MOALLEM-STU-102"),
