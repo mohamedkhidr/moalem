@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -209,6 +211,7 @@ fun AddExceptionalClassScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddExceptionalClassFormFields(
     uiState: AddExceptionalClassUiState,
@@ -259,11 +262,12 @@ private fun AddExceptionalClassFormFields(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SecondaryGrade.entries.forEach { grade ->
+            uiState.availableGrades.forEach { grade ->
                 val selected = uiState.selectedGrade == grade
                 val (bg, fg, dot) = grade.containerColors()
                 Surface(
@@ -274,12 +278,11 @@ private fun AddExceptionalClassFormFields(
                         color = if (selected) dot else MaterialTheme.colorScheme.outlineVariant,
                     ),
                     modifier = Modifier
-                        .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { viewModel.onGradeSelected(grade) },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

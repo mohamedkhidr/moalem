@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,10 +49,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.ui.components.MoallemDropdown
+import com.moalim.app.ui.components.SupportedGradesPicker
 import com.moalim.app.ui.components.containerColors
-import com.moalim.app.ui.components.localizedLabel
 import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.theme.MoallemTheme
 import moalim.composeapp.generated.resources.Res
@@ -536,71 +537,25 @@ private fun StepThreeGrades(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            text = "حدّد المراحل الدراسية التي تدرّسها",
+            text = "حدّد المراحل والصفوف التي تدرّسها",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = "لكل مرحلة لون مميز يسهل تمييزها في الجدول الأسبوعي والشهري.",
+            text = "اختر من الابتدائي أو الإعدادي أو الثانوي — يمكنك تعديلها لاحقًا من الإعدادات في أي وقت.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 
-    SecondaryGrade.entries.forEach { grade ->
-        val selected = grade in uiState.selectedGrades
-        val (bg, fg, dot) = grade.containerColors()
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (selected) bg else MoallemTheme.colors.surfaceContainerLow,
-            border = BorderStroke(
-                if (selected) 2.dp else 1.dp,
-                if (selected) dot else MaterialTheme.colorScheme.outlineVariant,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .clickable { viewModel.toggleGrade(grade) },
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(14.dp)
-                            .clip(CircleShape)
-                            .background(dot),
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = grade.localizedLabel(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (selected) fg else MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "تمييز لوني تلقائي في الجدول والحصص",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = if (selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                    contentDescription = null,
-                    tint = if (selected) dot else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-    }
+    SupportedGradesPicker(
+        selectedGrades = uiState.selectedGrades,
+        onToggleGrade = viewModel::toggleGrade,
+        onToggleStage = viewModel::toggleStage,
+    )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StepFourFirstGroup(
     uiState: OnboardingUiState,
@@ -630,11 +585,12 @@ private fun StepFourFirstGroup(
         modifier = Modifier.fillMaxWidth(),
     )
 
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SecondaryGrade.entries.forEach { grade ->
+        uiState.selectedGrades.sortedBy { it.ordinal }.forEach { grade ->
             val selected = uiState.firstGroupGrade == grade
             val (bg, fg, dot) = grade.containerColors()
             Surface(
@@ -645,12 +601,11 @@ private fun StepFourFirstGroup(
                     if (selected) dot else MaterialTheme.colorScheme.outlineVariant,
                 ),
                 modifier = Modifier
-                    .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable { viewModel.onFirstGroupGradeChange(grade) },
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

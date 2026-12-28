@@ -47,30 +47,31 @@ val sharedModule: Module = module {
     singleOf(::ThemeRepository)
     singleOf(::LanguageRepository)
     singleOf(::SessionRepository)
-    single<GroupsRepository> { InMemoryGroupsRepository(seedData = false) }
+    single<GroupsRepository> { InMemoryGroupsRepository(seedData = false, dateProvider = get()) }
     single<StudentsRepository> { InMemoryStudentsRepository(seedData = false) }
     single<ScheduleRepository> {
         InMemoryScheduleRepository(
             dateProvider = get(),
             seedData = false,
             studentsRepository = get(),
+            groupsRepository = get(),
         )
     }
     viewModelOf(::ThemeViewModel)
     viewModel { OnboardingViewModel(get(), get(), get()) }
     viewModelOf(::AuthViewModel)
     viewModel { ScheduleViewModel(get(), get(), get()) }
-    viewModelOf(::AddExceptionalClassViewModel)
+    viewModel { AddExceptionalClassViewModel(get(), get(), get(), get()) }
     viewModelOf(::GroupsViewModel)
     viewModelOf(::StudentsViewModel)
-    viewModel { AddStudentViewModel(get(), get(), get()) }
+    viewModel { AddStudentViewModel(get(), get(), get(), get()) }
     viewModelOf(::PaymentsViewModel)
-    viewModelOf(::StatisticsViewModel)
+    viewModel { StatisticsViewModel(get(), get(), get(), get()) }
     viewModel { SettingsViewModel(get(), get(), get()) }
     viewModel { (classId: String) -> ClassDetailViewModel(classId, get(), get()) }
     viewModel { (classId: String) -> AttendanceViewModel(classId, get()) }
-    viewModel { (groupId: String) -> GroupDetailsViewModel(groupId, get(), get()) }
-    viewModel { (groupId: String?) -> GroupFormViewModel(groupId, get(), get()) }
+    viewModel { (groupId: String) -> GroupDetailsViewModel(groupId, get(), get(), get()) }
+    viewModel { (groupId: String?) -> GroupFormViewModel(groupId, get(), get(), get()) }
 }
 
 fun initKoin(appDeclaration: KoinAppDeclaration = {}) {

@@ -3,6 +3,7 @@ package com.moalim.app.ui.students
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.GroupsRepository
 import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.StudentsRepository
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentRecord
@@ -17,6 +18,7 @@ data class AddStudentUiState(
     val fullName: String = "",
     val phone: String = "",
     val parentPhone: String = "",
+    val availableGrades: List<SecondaryGrade> = SecondaryGrade.DEFAULT_SUPPORTED_GRADES.sortedBy { it.ordinal },
     val selectedGrade: SecondaryGrade = SecondaryGrade.GRADE_ONE,
     val availableGroups: List<StudyGroup> = emptyList(),
     val selectedGroup: StudyGroup? = null,
@@ -35,6 +37,7 @@ class AddStudentViewModel(
     private val studentsRepository: StudentsRepository,
     private val groupsRepository: GroupsRepository,
     private val scheduleRepository: ScheduleRepository? = null,
+    private val sessionRepository: SessionRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<AddStudentUiState> = _uiState.asStateFlow()
@@ -110,9 +113,16 @@ class AddStudentViewModel(
     }
 
     private fun buildInitialState(): AddStudentUiState {
-        val initialGrade = SecondaryGrade.GRADE_ONE
+        val supported = sessionRepository?.sessionState?.value?.orderedSupportedGrades
+            ?.takeIf { it.isNotEmpty() }
+            ?: SecondaryGrade.DEFAULT_SUPPORTED_GRADES.sortedBy { it.ordinal }
+        val groupGrades = groupsRepository.groups.value.map { it.grade }
+        val availableGrades = (supported + groupGrades).distinct().sortedBy { it.ordinal }
+        val initialGrade = availableGrades.firstOrNull { groupsRepository.groupsByGrade(it).isNotEmpty() }
+            ?: availableGrades.first()
         val matching = groupsRepository.groupsByGrade(initialGrade)
         return AddStudentUiState(
+            availableGrades = availableGrades,
             selectedGrade = initialGrade,
             availableGroups = matching,
             selectedGroup = matching.firstOrNull(),

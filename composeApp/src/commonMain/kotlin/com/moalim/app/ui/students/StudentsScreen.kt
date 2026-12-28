@@ -49,9 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.domain.model.AttendanceStatus
 import com.moalim.app.domain.model.PaymentStatus
-import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentRecord
 import com.moalim.app.ui.components.StitchAdaptiveModal
 import com.moalim.app.ui.components.StitchGradePill
@@ -89,11 +89,15 @@ fun StudentsScreen(
     onAddStudent: () -> Unit,
     viewModel: StudentsViewModel = koinViewModel(),
     scheduleRepository: ScheduleRepository = koinInject(),
+    sessionRepository: SessionRepository = koinInject(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val studentsSource by viewModel.studentsSource.collectAsStateWithLifecycle()
     val groupsSource by viewModel.groupsSource.collectAsStateWithLifecycle()
     val attendanceByClass by scheduleRepository.attendanceByClass.collectAsStateWithLifecycle()
+    val sessionState by sessionRepository.sessionState.collectAsStateWithLifecycle()
+    val activeGrades = (sessionState.supportedGrades + studentsSource.map { it.grade } + groupsSource.map { it.grade })
+        .sortedBy { it.ordinal }
 
     LaunchedEffect(studentsSource, groupsSource) {
         viewModel.refresh()
@@ -221,7 +225,7 @@ fun StudentsScreen(
                         )
                     }
 
-                    SecondaryGrade.entries.forEach { grade ->
+                    activeGrades.forEach { grade ->
                         val selected = uiState.selectedGrade == grade
                         val (bg, fg, dot) = grade.containerColors()
                         Surface(

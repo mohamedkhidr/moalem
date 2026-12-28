@@ -3,6 +3,7 @@ package com.moalim.app.ui.statistics
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.GroupsRepository
 import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.StudentsRepository
 import com.moalim.app.domain.model.AttendanceStatus
 import com.moalim.app.domain.model.ClassSession
@@ -78,6 +79,7 @@ class StatisticsViewModel(
     private val scheduleRepository: ScheduleRepository,
     private val groupsRepository: GroupsRepository,
     private val studentsRepository: StudentsRepository,
+    private val sessionRepository: SessionRepository? = null,
 ) : ViewModel() {
     val sessionsSource: StateFlow<List<ClassSession>> = scheduleRepository.sessions
     val attendanceSource: StateFlow<Map<String, List<StudentAttendanceEntry>>> =
@@ -117,7 +119,13 @@ class StatisticsViewModel(
             cancelledCount = sessions.count { it.status == ClassSessionStatus.CANCELLED },
         )
 
-        val gradeAnalytics = SecondaryGrade.entries.map { grade ->
+        val activeGrades = (
+            (sessionRepository?.sessionState?.value?.supportedGrades ?: SecondaryGrade.DEFAULT_SUPPORTED_GRADES) +
+                groups.map { it.grade } +
+                students.map { it.grade }
+            ).distinct().sortedBy { it.ordinal }
+
+        val gradeAnalytics = activeGrades.map { grade ->
             val gradeEntries = trackedSessions
                 .filter { it.grade == grade }
                 .flatMap { attendanceByClass[it.id].orEmpty() }

@@ -1,5 +1,6 @@
 package com.moalim.app.data.preferences
 
+import com.moalim.app.domain.model.SecondaryGrade
 import java.util.prefs.Preferences
 
 class JvmSessionPreferences : SessionPreferences {
@@ -11,12 +12,16 @@ class JvmSessionPreferences : SessionPreferences {
         val name = prefs.get(SessionPreferences.KEY_TEACHER_NAME, null)
         val subject = prefs.get(SessionPreferences.KEY_TEACHER_SUBJECT, null)
         val identifier = prefs.get(SessionPreferences.KEY_TEACHER_IDENTIFIER, null)
+        val supportedGrades = SecondaryGrade.deserialize(
+            prefs.get(SessionPreferences.KEY_SUPPORTED_GRADES, null),
+        )
 
         val profile = if (!name.isNullOrBlank() && !subject.isNullOrBlank()) {
             TeacherProfile(
                 fullName = name,
                 subject = subject,
                 identifier = identifier.orEmpty(),
+                supportedGrades = supportedGrades,
             )
         } else {
             null
@@ -26,6 +31,7 @@ class JvmSessionPreferences : SessionPreferences {
             hasCompletedOnboarding = onboardingCompleted,
             isAuthenticated = isAuthenticated,
             teacherProfile = profile,
+            supportedGrades = supportedGrades,
         )
     }
 
@@ -40,6 +46,18 @@ class JvmSessionPreferences : SessionPreferences {
         prefs.put(SessionPreferences.KEY_TEACHER_NAME, profile.fullName)
         prefs.put(SessionPreferences.KEY_TEACHER_SUBJECT, profile.subject)
         prefs.put(SessionPreferences.KEY_TEACHER_IDENTIFIER, profile.identifier)
+        prefs.put(
+            SessionPreferences.KEY_SUPPORTED_GRADES,
+            SecondaryGrade.serialize(profile.supportedGrades),
+        )
+        prefs.flush()
+    }
+
+    override fun saveSupportedGrades(grades: Set<SecondaryGrade>) {
+        prefs.put(
+            SessionPreferences.KEY_SUPPORTED_GRADES,
+            SecondaryGrade.serialize(grades),
+        )
         prefs.flush()
     }
 

@@ -8,6 +8,8 @@ import com.moalim.app.data.repository.LanguageRepository
 import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.ThemeRepository
 import com.moalim.app.data.repository.ThemeUiState
+import com.moalim.app.domain.model.EducationStage
+import com.moalim.app.domain.model.SecondaryGrade
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +19,7 @@ data class SettingsUiState(
     val teacherName: String = SessionRepository.DEFAULT_TEACHER_NAME,
     val teacherSubject: String = SessionRepository.DEFAULT_TEACHER_SUBJECT,
     val teacherIdentifier: String = SessionRepository.DEFAULT_TEACHER_PHONE,
+    val supportedGrades: Set<SecondaryGrade> = SecondaryGrade.DEFAULT_SUPPORTED_GRADES,
     val isDarkTheme: Boolean = true,
     val language: AppLanguage = AppLanguage.ARABIC,
     val defaultDurationMinutes: Int = 90,
@@ -52,8 +55,35 @@ class SettingsViewModel(
             current.copy(
                 isDarkTheme = themeRepository.uiState.value.isDarkTheme,
                 language = languageRepository?.language?.value ?: current.language,
+                supportedGrades = sessionRepository.sessionState.value.supportedGrades
+                    .ifEmpty { current.supportedGrades },
             )
         }
+    }
+
+    fun toggleSupportedGrade(grade: SecondaryGrade) {
+        val current = _uiState.value.supportedGrades
+        val updated = if (grade in current && current.size > 1) {
+            current - grade
+        } else {
+            current + grade
+        }
+        sessionRepository.updateSupportedGrades(updated)
+        _uiState.update { it.copy(supportedGrades = updated, showSavedBanner = false) }
+    }
+
+    fun toggleSupportedStage(stage: EducationStage) {
+        val current = _uiState.value.supportedGrades
+        val stageGrades = stage.grades.toSet()
+        val allSelected = stageGrades.all { it in current }
+        val updated = if (allSelected) {
+            val remaining = current - stageGrades
+            remaining.ifEmpty { setOf(stage.grades.first()) }
+        } else {
+            current + stageGrades
+        }
+        sessionRepository.updateSupportedGrades(updated)
+        _uiState.update { it.copy(supportedGrades = updated, showSavedBanner = false) }
     }
 
     fun setLanguage(language: AppLanguage) {
@@ -109,6 +139,7 @@ class SettingsViewModel(
             fullName = current.teacherName,
             subject = current.teacherSubject,
             identifier = current.teacherIdentifier,
+            supportedGrades = current.supportedGrades,
         )
         val persisted = sessionRepository.sessionState.value.teacherProfile
         _uiState.update {
@@ -116,6 +147,7 @@ class SettingsViewModel(
                 teacherName = persisted?.fullName ?: it.teacherName,
                 teacherSubject = persisted?.subject ?: it.teacherSubject,
                 teacherIdentifier = persisted?.identifier ?: it.teacherIdentifier,
+                supportedGrades = sessionRepository.sessionState.value.supportedGrades,
                 showSavedBanner = true,
             )
         }
@@ -137,6 +169,8 @@ class SettingsViewModel(
             teacherName = name,
             teacherSubject = subject,
             teacherIdentifier = identifier,
+            supportedGrades = sessionRepository.sessionState.value.supportedGrades
+                .ifEmpty { SecondaryGrade.DEFAULT_SUPPORTED_GRADES },
             isDarkTheme = themeRepository.uiState.value.isDarkTheme,
             language = languageRepository?.language?.value ?: AppLanguage.ARABIC,
         )

@@ -13,6 +13,7 @@ import com.moalim.app.data.repository.InMemoryStudentsRepository
 import com.moalim.app.data.repository.LanguageRepository
 import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.ThemeRepository
+import com.moalim.app.domain.model.EducationStage
 import com.moalim.app.domain.model.PaymentStatus
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.schedule.DateProvider
@@ -61,6 +62,14 @@ class StatisticsAndSettingsTest {
                 hasCompletedOnboarding = true,
                 isAuthenticated = true,
                 teacherProfile = profile,
+                supportedGrades = profile.supportedGrades,
+            )
+        }
+
+        override fun saveSupportedGrades(grades: Set<SecondaryGrade>) {
+            state = state.copy(
+                supportedGrades = grades,
+                teacherProfile = state.teacherProfile?.copy(supportedGrades = grades),
             )
         }
 
@@ -152,5 +161,11 @@ class StatisticsAndSettingsTest {
         assertEquals("01099887766", sessionRepo.sessionState.value.teacherProfile?.identifier)
         assertEquals(120, vm.uiState.value.defaultDurationMinutes)
         assertEquals("ر.س", vm.uiState.value.currencyCode)
+
+        // Changing supported grades in Settings updates persisted session grades immediately
+        vm.toggleSupportedStage(EducationStage.PREPARATORY)
+        assertTrue(EducationStage.PREPARATORY.grades.all { it in sessionRepo.sessionState.value.supportedGrades })
+        vm.toggleSupportedGrade(SecondaryGrade.PRIMARY_FOUR)
+        assertTrue(SecondaryGrade.PRIMARY_FOUR in sessionPrefs.loadSession().supportedGrades)
     }
 }

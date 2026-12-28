@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.moalim.app.domain.model.ClassStatusFilter
 import com.moalim.app.domain.model.SecondaryGrade
+import com.moalim.app.ui.components.containerColors
 import com.moalim.app.ui.theme.MoallemTheme
 
 @Composable
@@ -33,6 +34,7 @@ fun ScheduleFilterBar(
     onSelectGrade: (SecondaryGrade?) -> Unit,
     selectedStatus: ClassStatusFilter,
     onSelectStatus: (ClassStatusFilter) -> Unit,
+    availableGrades: List<SecondaryGrade> = SecondaryGrade.DEFAULT_SUPPORTED_GRADES.sortedBy { it.ordinal },
     showGradeFilters: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -54,7 +56,7 @@ fun ScheduleFilterBar(
                     accentDotColor = null,
                     onClick = { onSelectGrade(null) },
                 )
-                SecondaryGrade.entries.forEach { grade ->
+                availableGrades.forEach { grade ->
                     ScheduleChip(
                         label = grade.arabicLabel,
                         selected = selectedGrade == grade,
@@ -135,8 +137,4 @@ private fun ScheduleChip(
 }
 
 @Composable
-fun SecondaryGrade.accentColor(): Color = when (this) {
-    SecondaryGrade.GRADE_ONE -> MoallemTheme.colors.gradeOne
-    SecondaryGrade.GRADE_TWO -> MoallemTheme.colors.gradeTwo
-    SecondaryGrade.GRADE_THREE -> MoallemTheme.colors.gradeThree
-}
+fun SecondaryGrade.accentColor(): Color = containerColors().third

@@ -2,6 +2,8 @@ package com.moalim.app.ui.auth
 
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.SessionRepository
+import com.moalim.app.domain.model.EducationStage
+import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.validation.AuthValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +22,7 @@ data class AuthUiState(
     val identifier: String = "",
     val password: String = "",
     val confirmPassword: String = "",
+    val supportedGrades: Set<SecondaryGrade> = SecondaryGrade.DEFAULT_SUPPORTED_GRADES,
     val isPasswordVisible: Boolean = false,
     val fullNameError: String? = null,
     val subjectError: String? = null,
@@ -32,7 +35,12 @@ data class AuthUiState(
 class AuthViewModel(
     private val sessionRepository: SessionRepository,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(AuthUiState())
+    private val _uiState = MutableStateFlow(
+        AuthUiState(
+            supportedGrades = sessionRepository.sessionState.value.supportedGrades
+                .ifEmpty { SecondaryGrade.DEFAULT_SUPPORTED_GRADES },
+        ),
+    )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     fun switchMode(mode: AuthMode) {
@@ -74,6 +82,31 @@ class AuthViewModel(
 
     fun togglePasswordVisibility() {
         _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
+    }
+
+    fun toggleSupportedGrade(grade: SecondaryGrade) {
+        _uiState.update { state ->
+            val updated = if (grade in state.supportedGrades && state.supportedGrades.size > 1) {
+                state.supportedGrades - grade
+            } else {
+                state.supportedGrades + grade
+            }
+            state.copy(supportedGrades = updated)
+        }
+    }
+
+    fun toggleSupportedStage(stage: EducationStage) {
+        _uiState.update { state ->
+            val stageGrades = stage.grades.toSet()
+            val allSelected = stageGrades.all { it in state.supportedGrades }
+            val updated = if (allSelected) {
+                val remaining = state.supportedGrades - stageGrades
+                remaining.ifEmpty { setOf(stage.grades.first()) }
+            } else {
+                state.supportedGrades + stageGrades
+            }
+            state.copy(supportedGrades = updated)
+        }
     }
 
     fun submit(): Boolean {
@@ -130,6 +163,7 @@ class AuthViewModel(
                         fullName = current.fullName,
                         subject = current.subject,
                         identifier = current.identifier,
+                        supportedGrades = current.supportedGrades,
                     )
                     _uiState.update { it.copy(isAuthenticated = true) }
                     true

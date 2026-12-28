@@ -2,6 +2,7 @@ package com.moalim.app.domain.model
 
 import com.moalim.app.domain.schedule.CalendarCalculator
 import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 
 data class StudyGroup(
     val id: String,
@@ -12,6 +13,7 @@ data class StudyGroup(
     val durationMinutes: Int,
     val monthlyFeeEgp: Int,
     val enrolledStudentCount: Int = 0,
+    val createdDate: LocalDate? = null,
 ) {
     val orderedDays: List<DayOfWeek>
         get() = daysOfWeek.sortedBy { CalendarCalculator.daysFromSaturday(it) }

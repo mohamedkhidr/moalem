@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.data.repository.StudentsRepository
 import com.moalim.app.domain.model.AttendanceStatus
 import com.moalim.app.domain.model.ClassContentType
@@ -76,6 +77,7 @@ import com.moalim.app.ui.components.StitchGradePill
 import com.moalim.app.ui.components.StitchNumericBadge
 import com.moalim.app.ui.components.StitchStatusPill
 import com.moalim.app.ui.components.containerColors
+import com.moalim.app.ui.components.localizedCompactCode
 import com.moalim.app.ui.components.localizedLabel
 import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.schedule.ClassSessionCard
@@ -90,9 +92,6 @@ import moalim.composeapp.generated.resources.Res
 import moalim.composeapp.generated.resources.action_all
 import moalim.composeapp.generated.resources.action_reset
 import moalim.composeapp.generated.resources.action_today
-import moalim.composeapp.generated.resources.grade_one_chip
-import moalim.composeapp.generated.resources.grade_three_chip
-import moalim.composeapp.generated.resources.grade_two_chip
 import moalim.composeapp.generated.resources.groups_add_button
 import moalim.composeapp.generated.resources.groups_empty
 import moalim.composeapp.generated.resources.schedule_drawer_session_detail
@@ -126,6 +125,7 @@ fun GroupsScreen(
     viewModel: GroupsViewModel = koinViewModel(),
     scheduleRepository: ScheduleRepository = koinInject(),
     studentsRepository: StudentsRepository = koinInject(),
+    sessionRepository: SessionRepository = koinInject(),
     dateProvider: DateProvider = koinInject(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -133,6 +133,10 @@ fun GroupsScreen(
     val allSessions by scheduleRepository.sessions.collectAsStateWithLifecycle()
     val attendanceByClass by scheduleRepository.attendanceByClass.collectAsStateWithLifecycle()
     val allStudents by studentsRepository.students.collectAsStateWithLifecycle()
+    val sessionState by sessionRepository.sessionState.collectAsStateWithLifecycle()
+    val activeGrades = remember(sessionState.supportedGrades, groupsSource) {
+        (sessionState.supportedGrades + groupsSource.map { it.grade }).sortedBy { it.ordinal }
+    }
 
     LaunchedEffect(groupsSource) {
         viewModel.refresh()
@@ -156,8 +160,22 @@ fun GroupsScreen(
         selectedStatusFilter != ClassStatusFilter.ALL ||
         selectedTypeFilter != null
 
-    val groupSessions = remember(allSessions, activeGroup?.id) {
-        if (activeGroup == null) emptyList() else allSessions.filter { it.groupId == activeGroup.id }
+    val monthCells = remember(displayedMonthAnchor) {
+        CalendarCalculator.monthGridDays(displayedMonthAnchor.year, displayedMonthAnchor.month)
+    }
+    val monthHeaderLabel = remember(displayedMonthAnchor) {
+        CalendarCalculator.formatArabicMonthYear(displayedMonthAnchor.year, displayedMonthAnchor.month)
+    }
+
+    val groupSessions = remember(allSessions, groupsSource, activeGroup?.id, monthCells) {
+        if (activeGroup == null || monthCells.isEmpty()) {
+            emptyList()
+        } else {
+            scheduleRepository.sessionsInRange(
+                startDate = monthCells.first().date,
+                endDate = monthCells.last().date,
+            ).filter { it.groupId == activeGroup.id }
+        }
     }
     val filteredGroupSessions = remember(
         groupSessions,
@@ -189,7 +207,9 @@ fun GroupsScreen(
         ?: groupSessions.firstOrNull()
 
     val rosterSession = selectedDaySessions.firstOrNull() ?: primarySessionForGroup
-    val rosterEntries = rosterSession?.let { attendanceByClass[it.id].orEmpty() }.orEmpty()
+    val rosterEntries = rosterSession?.let {
+        attendanceByClass[it.id] ?: scheduleRepository.getAttendanceForClass(it.id)
+    }.orEmpty()
     val attendedNames = rosterEntries.filter { it.status != AttendanceStatus.ABSENT }.map { it.studentName }
     val absentNames = rosterEntries.filter { it.status == AttendanceStatus.ABSENT }.map { it.studentName }
     val attendanceAvgPercent = if (rosterEntries.isNotEmpty()) {
@@ -204,13 +224,6 @@ fun GroupsScreen(
     }
     val missedCount = groupSessions.count {
         it.status == ClassSessionStatus.MISSED || it.status == ClassSessionStatus.CANCELLED
-    }
-
-    val monthCells = remember(displayedMonthAnchor) {
-        CalendarCalculator.monthGridDays(displayedMonthAnchor.year, displayedMonthAnchor.month)
-    }
-    val monthHeaderLabel = remember(displayedMonthAnchor) {
-        CalendarCalculator.formatArabicMonthYear(displayedMonthAnchor.year, displayedMonthAnchor.month)
     }
 
     BoxWithConstraints(
@@ -278,7 +291,7 @@ fun GroupsScreen(
                                 selected = uiState.selectedGrade == null,
                                 onClick = { viewModel.selectGrade(null) },
                             )
-                            SecondaryGrade.entries.forEach { grade ->
+                            activeGrades.forEach { grade ->
                                 GradeQuickPill(
                                     label = grade.localizedShortLabel(),
                                     selected = uiState.selectedGrade == grade,
@@ -547,7 +560,7 @@ fun GroupsScreen(
                         selected = uiState.selectedGrade == null,
                         onClick = { viewModel.selectGrade(null) },
                     )
-                    SecondaryGrade.entries.forEach { grade ->
+                    activeGrades.forEach { grade ->
                         GradeQuickPill(
                             label = grade.localizedShortLabel(),
                             selected = uiState.selectedGrade == grade,
@@ -1167,11 +1180,7 @@ private fun GroupMonthlyCalendarGrid(
                                     daySessions.take(2).forEach { session ->
                                         val (stBg, stFg) = statusBadgeColors(session.status, isDark = isDark)
                                         val (_, _, gDot) = session.grade.containerColors()
-                                        val gChip = when (session.grade) {
-                                            SecondaryGrade.GRADE_ONE -> stringResource(Res.string.grade_one_chip)
-                                            SecondaryGrade.GRADE_TWO -> stringResource(Res.string.grade_two_chip)
-                                            SecondaryGrade.GRADE_THREE -> stringResource(Res.string.grade_three_chip)
-                                        }
+                                        val gChip = session.grade.localizedCompactCode()
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
                                             color = stBg,

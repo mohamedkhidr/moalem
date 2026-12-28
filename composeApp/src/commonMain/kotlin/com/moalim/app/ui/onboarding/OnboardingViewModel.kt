@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.GroupsRepository
 import com.moalim.app.data.repository.ScheduleRepository
 import com.moalim.app.data.repository.SessionRepository
+import com.moalim.app.domain.model.EducationStage
 import com.moalim.app.domain.model.SecondaryGrade
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,7 @@ data class OnboardingUiState(
     val city: String = "",
     val centerName: String = "",
     val subject: String = "الرياضيات",
-    val selectedGrades: Set<SecondaryGrade> = SecondaryGrade.entries.toSet(),
+    val selectedGrades: Set<SecondaryGrade> = SecondaryGrade.DEFAULT_SUPPORTED_GRADES,
     val firstGroupName: String = "",
     val firstGroupGrade: SecondaryGrade = SecondaryGrade.GRADE_ONE,
     val firstGroupFee: String = "",
@@ -52,7 +53,16 @@ class OnboardingViewModel(
     private val groupsRepository: GroupsRepository? = null,
     private val scheduleRepository: ScheduleRepository? = null,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(OnboardingUiState())
+    private val _uiState = MutableStateFlow(
+        run {
+            val initialGrades = sessionRepository.sessionState.value.supportedGrades
+                .ifEmpty { SecondaryGrade.DEFAULT_SUPPORTED_GRADES }
+            OnboardingUiState(
+                selectedGrades = initialGrades,
+                firstGroupGrade = initialGrades.minBy { it.ordinal },
+            )
+        },
+    )
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     fun onPrefixChange(prefix: String) {
@@ -82,7 +92,31 @@ class OnboardingViewModel(
             } else {
                 state.selectedGrades + grade
             }
-            state.copy(selectedGrades = updated)
+            val nextFirstGroupGrade = if (state.firstGroupGrade in updated) {
+                state.firstGroupGrade
+            } else {
+                updated.minBy { it.ordinal }
+            }
+            state.copy(selectedGrades = updated, firstGroupGrade = nextFirstGroupGrade)
+        }
+    }
+
+    fun toggleStage(stage: EducationStage) {
+        _uiState.update { state ->
+            val stageGrades = stage.grades.toSet()
+            val allSelected = stageGrades.all { it in state.selectedGrades }
+            val updated = if (allSelected) {
+                val remaining = state.selectedGrades - stageGrades
+                remaining.ifEmpty { setOf(stage.grades.first()) }
+            } else {
+                state.selectedGrades + stageGrades
+            }
+            val nextFirstGroupGrade = if (state.firstGroupGrade in updated) {
+                state.firstGroupGrade
+            } else {
+                updated.minBy { it.ordinal }
+            }
+            state.copy(selectedGrades = updated, firstGroupGrade = nextFirstGroupGrade)
         }
     }
 
@@ -127,10 +161,12 @@ class OnboardingViewModel(
 
     fun complete() {
         val current = _uiState.value
+        sessionRepository.updateSupportedGrades(current.selectedGrades)
         sessionRepository.updateTeacherProfile(
             fullName = current.displayTeacherName,
             subject = current.subject,
             identifier = SessionRepository.DEFAULT_TEACHER_PHONE,
+            supportedGrades = current.selectedGrades,
         )
         val parsedFee = current.firstGroupFee.trim().toIntOrNull()
         if (groupsRepository != null && (current.firstGroupName.isNotBlank() || (parsedFee != null && parsedFee > 0))) {

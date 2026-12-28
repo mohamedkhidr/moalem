@@ -40,8 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.domain.model.PaymentStatus
-import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentRecord
 import com.moalim.app.ui.components.MoallemDropdown
 import com.moalim.app.ui.components.StitchGradePill
@@ -56,6 +56,7 @@ import moalim.composeapp.generated.resources.payments_pending
 import moalim.composeapp.generated.resources.payments_subtitle
 import moalim.composeapp.generated.resources.payments_title
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -67,10 +68,14 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun PaymentsScreen(
     viewModel: PaymentsViewModel = koinViewModel(),
+    sessionRepository: SessionRepository = koinInject(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val studentsSource by viewModel.studentsSource.collectAsStateWithLifecycle()
     val groupsSource by viewModel.groupsSource.collectAsStateWithLifecycle()
+    val sessionState by sessionRepository.sessionState.collectAsStateWithLifecycle()
+    val activeGrades = (sessionState.supportedGrades + studentsSource.map { it.grade } + groupsSource.map { it.grade })
+        .sortedBy { it.ordinal }
 
     LaunchedEffect(studentsSource, groupsSource) {
         viewModel.refresh()
@@ -205,7 +210,7 @@ fun PaymentsScreen(
                         selected = uiState.selectedGrade == null,
                         onClick = { viewModel.selectGrade(null) },
                     )
-                    SecondaryGrade.entries.forEach { grade ->
+                    activeGrades.forEach { grade ->
                         PaymentFilterChip(
                             label = grade.localizedShortLabel(),
                             selected = uiState.selectedGrade == grade,

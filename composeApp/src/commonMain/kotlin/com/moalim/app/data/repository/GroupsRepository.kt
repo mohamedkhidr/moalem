@@ -2,6 +2,7 @@ package com.moalim.app.data.repository
 
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudyGroup
+import com.moalim.app.domain.schedule.DateProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,7 @@ interface GroupsRepository {
 
 class InMemoryGroupsRepository(
     seedData: Boolean = true,
+    private val dateProvider: DateProvider? = null,
 ) : GroupsRepository {
     private val _groups = MutableStateFlow(if (seedData) seedGroups() else emptyList())
     override val groups: StateFlow<List<StudyGroup>> = _groups.asStateFlow()
@@ -65,6 +67,7 @@ class InMemoryGroupsRepository(
                 durationMinutes = durationMinutes,
                 monthlyFeeEgp = monthlyFeeEgp,
                 enrolledStudentCount = 0,
+                createdDate = dateProvider?.today(),
             )
         }
 

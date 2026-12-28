@@ -3,6 +3,7 @@ package com.moalim.app.ui.groups
 import androidx.lifecycle.ViewModel
 import com.moalim.app.data.repository.GroupsRepository
 import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.validation.AuthValidator
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.datetime.DayOfWeek
 data class GroupFormUiState(
     val groupId: String? = null,
     val name: String = "",
+    val availableGrades: List<SecondaryGrade> = SecondaryGrade.DEFAULT_SUPPORTED_GRADES.sortedBy { it.ordinal },
     val grade: SecondaryGrade = SecondaryGrade.GRADE_ONE,
     val selectedDays: Set<DayOfWeek> = setOf(DayOfWeek.SATURDAY, DayOfWeek.TUESDAY),
     val startTimeLabel: String = "04:00 م",
@@ -31,6 +33,7 @@ class GroupFormViewModel(
     private val groupId: String?,
     private val groupsRepository: GroupsRepository,
     private val scheduleRepository: ScheduleRepository? = null,
+    private val sessionRepository: SessionRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(buildInitialState())
     val uiState: StateFlow<GroupFormUiState> = _uiState.asStateFlow()
@@ -101,10 +104,19 @@ class GroupFormViewModel(
 
     private fun buildInitialState(): GroupFormUiState {
         val existing = groupId?.let { groupsRepository.getGroupById(it) }
+        val supported = sessionRepository?.sessionState?.value?.orderedSupportedGrades
+            ?.takeIf { it.isNotEmpty() }
+            ?: SecondaryGrade.DEFAULT_SUPPORTED_GRADES.sortedBy { it.ordinal }
+        val availableGrades = if (existing != null && existing.grade !in supported) {
+            (supported + existing.grade).sortedBy { it.ordinal }
+        } else {
+            supported
+        }
         return if (existing != null) {
             GroupFormUiState(
                 groupId = existing.id,
                 name = existing.name.orEmpty(),
+                availableGrades = availableGrades,
                 grade = existing.grade,
                 selectedDays = existing.daysOfWeek,
                 startTimeLabel = existing.startTimeLabel,
@@ -112,7 +124,10 @@ class GroupFormViewModel(
                 monthlyFeeInput = existing.monthlyFeeEgp.toString(),
             )
         } else {
-            GroupFormUiState()
+            GroupFormUiState(
+                availableGrades = availableGrades,
+                grade = availableGrades.first(),
+            )
         }
     }
 }

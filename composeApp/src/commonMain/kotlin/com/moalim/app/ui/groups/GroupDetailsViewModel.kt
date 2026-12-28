@@ -11,10 +11,15 @@ import com.moalim.app.domain.model.ClassStatusFilter
 import com.moalim.app.domain.model.GroupFinancialSummary
 import com.moalim.app.domain.model.StudentAttendanceEntry
 import com.moalim.app.domain.model.StudyGroup
+import com.moalim.app.domain.schedule.DateProvider
 import com.moalim.app.domain.schedule.ScheduleFilterEngine
+import com.moalim.app.domain.schedule.SystemDateProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 
 enum class GroupDetailsTab(val arabicLabel: String) {
     CLASSES("الحصص والجدول"),
@@ -49,6 +54,7 @@ class GroupDetailsViewModel(
     private val groupId: String,
     private val groupsRepository: GroupsRepository,
     private val scheduleRepository: ScheduleRepository,
+    private val dateProvider: DateProvider = SystemDateProvider,
 ) : ViewModel() {
     val groupsSource: StateFlow<List<StudyGroup>> = groupsRepository.groups
     val sessionsSource: StateFlow<List<ClassSession>> = scheduleRepository.sessions
@@ -131,7 +137,15 @@ class GroupDetailsViewModel(
     ): GroupDetailsUiState {
         val allGroups = groupsRepository.groups.value
         val group = groupsRepository.getGroupById(groupId)
-        val groupSessions = scheduleRepository.sessions.value.filter { it.groupId == groupId }
+        val today = dateProvider.today()
+        val storedSessions = scheduleRepository.sessions.value.filter { it.groupId == groupId }
+        val inferredRange = scheduleRepository.sessionsInRange(
+            startDate = today.minus(7, DateTimeUnit.DAY),
+            endDate = today.plus(60, DateTimeUnit.DAY),
+        ).filter { it.groupId == groupId }
+        val groupSessions = (storedSessions + inferredRange)
+            .distinctBy { it.id }
+            .sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
         val filteredSessions = ScheduleFilterEngine.filterSessions(
             sessions = groupSessions,
             gradeFilter = null,

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.ui.components.SupportedGradesPicker
 import com.moalim.app.ui.onboarding.StitchThemePillButton
 import com.moalim.app.ui.theme.MoallemTheme
 import org.koin.compose.viewmodel.koinViewModel
@@ -230,6 +231,36 @@ private fun AuthFormColumn(
                     errorText = uiState.subjectError,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MoallemTheme.colors.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "المراحل والصفوف الدراسية",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "اختر الصفوف التي تدرّسها (ابتدائي / إعدادي / ثانوي) — يمكنك تعديلها لاحقًا من الإعدادات",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        SupportedGradesPicker(
+                            selectedGrades = uiState.supportedGrades,
+                            onToggleGrade = viewModel::toggleSupportedGrade,
+                            onToggleStage = viewModel::toggleSupportedStage,
+                        )
+                    }
+                }
             }
 
             MoallemTextField(

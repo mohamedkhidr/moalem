@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,9 +43,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.schedule.CalendarCalculator
-import com.moalim.app.ui.components.MoallemDropdown
+import com.moalim.app.ui.components.MoallemTimePickerField
 import com.moalim.app.ui.components.StitchAdaptiveModal
 import com.moalim.app.ui.components.StitchStatusPill
 import com.moalim.app.ui.components.containerColors
@@ -69,7 +70,6 @@ private val ORDERED_DAYS_SAT_TO_FRI = listOf(
     DayOfWeek.FRIDAY,
 )
 
-private val START_TIME_OPTIONS = listOf("10:00 ص", "02:00 م", "03:30 م", "04:00 م", "05:00 م", "06:00 م", "07:30 م")
 private val DURATION_CHIPS = listOf(60 to "ساعة", 90 to "1.5 س", 120 to "ساعتان")
 
 /**
@@ -220,6 +220,7 @@ fun GroupFormScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroupFormFields(
     uiState: GroupFormUiState,
@@ -249,18 +250,19 @@ private fun GroupFormFields(
         )
     }
 
-    // Stitch 3-Button Grade Selector
+    // Stitch Grade Selector (reflects teacher's supported grades across ابتدائي / إعدادي / ثانوي)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(Res.string.schedule_filter_grade),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SecondaryGrade.entries.forEach { grade ->
+            uiState.availableGrades.forEach { grade ->
                 val selected = uiState.grade == grade
                 val (bg, fg, dot) = grade.containerColors()
                 Surface(
@@ -271,12 +273,11 @@ private fun GroupFormFields(
                         color = if (selected) dot else MaterialTheme.colorScheme.outlineVariant,
                     ),
                     modifier = Modifier
-                        .weight(1f)
                         .clip(RoundedCornerShape(10.dp))
                         .clickable { viewModel.onGradeChange(grade) },
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -379,12 +380,11 @@ private fun GroupFormFields(
                 )
             }
 
-            MoallemDropdown(
+            MoallemTimePickerField(
                 label = "من الساعة",
-                options = START_TIME_OPTIONS,
-                selectedOption = uiState.startTimeLabel,
-                optionLabel = { it },
-                onOptionSelected = viewModel::onStartTimeChange,
+                timeLabel = uiState.startTimeLabel,
+                durationMinutes = uiState.durationMinutes,
+                onTimeSelected = viewModel::onStartTimeChange,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

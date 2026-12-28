@@ -1,5 +1,6 @@
 package com.moalim.app.data.preferences
 
+import com.moalim.app.domain.model.SecondaryGrade
 import platform.Foundation.NSUserDefaults
 
 class IosSessionPreferences : SessionPreferences {
@@ -11,12 +12,16 @@ class IosSessionPreferences : SessionPreferences {
         val name = defaults.stringForKey(SessionPreferences.KEY_TEACHER_NAME)
         val subject = defaults.stringForKey(SessionPreferences.KEY_TEACHER_SUBJECT)
         val identifier = defaults.stringForKey(SessionPreferences.KEY_TEACHER_IDENTIFIER)
+        val supportedGrades = SecondaryGrade.deserialize(
+            defaults.stringForKey(SessionPreferences.KEY_SUPPORTED_GRADES),
+        )
 
         val profile = if (!name.isNullOrBlank() && !subject.isNullOrBlank()) {
             TeacherProfile(
                 fullName = name,
                 subject = subject,
                 identifier = identifier.orEmpty(),
+                supportedGrades = supportedGrades,
             )
         } else {
             null
@@ -26,6 +31,7 @@ class IosSessionPreferences : SessionPreferences {
             hasCompletedOnboarding = onboardingCompleted,
             isAuthenticated = isAuthenticated,
             teacherProfile = profile,
+            supportedGrades = supportedGrades,
         )
     }
 
@@ -39,6 +45,17 @@ class IosSessionPreferences : SessionPreferences {
         defaults.setObject(profile.fullName, forKey = SessionPreferences.KEY_TEACHER_NAME)
         defaults.setObject(profile.subject, forKey = SessionPreferences.KEY_TEACHER_SUBJECT)
         defaults.setObject(profile.identifier, forKey = SessionPreferences.KEY_TEACHER_IDENTIFIER)
+        defaults.setObject(
+            SecondaryGrade.serialize(profile.supportedGrades),
+            forKey = SessionPreferences.KEY_SUPPORTED_GRADES,
+        )
+    }
+
+    override fun saveSupportedGrades(grades: Set<SecondaryGrade>) {
+        defaults.setObject(
+            SecondaryGrade.serialize(grades),
+            forKey = SessionPreferences.KEY_SUPPORTED_GRADES,
+        )
     }
 
     override fun clearAuthenticatedSession() {

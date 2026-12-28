@@ -29,6 +29,15 @@ interface ScheduleRepository {
     fun getSessionById(id: String): ClassSession?
     fun activeLiveSession(): ClassSession?
     fun getAttendanceForClass(classId: String): List<StudentAttendanceEntry>
+
+    /**
+     * Returns all sessions falling in [startDate]..[endDate], dynamically inferring recurring
+     * regular classes from currently created groups and merging them with stored/overridden,
+     * exceptional, and makeup sessions.
+     */
+    fun sessionsInRange(startDate: LocalDate, endDate: LocalDate): List<ClassSession> =
+        sessions.value.filter { it.date in startDate..endDate }
+
     fun toggleDayOff(date: LocalDate)
 
     fun startAttendance(classId: String): Boolean
@@ -86,6 +95,7 @@ class InMemoryScheduleRepository(
     private val dateProvider: DateProvider,
     private val seedData: Boolean = true,
     private val studentsRepository: StudentsRepository? = null,
+    private val groupsRepository: GroupsRepository? = null,
 ) : ScheduleRepository {
     private val initialSessions = if (seedData) seedWeekSessions(dateProvider.today()) else emptyList()
     private val _sessions = MutableStateFlow(initialSessions)
@@ -100,6 +110,7 @@ class InMemoryScheduleRepository(
     private val _dayOffDates = MutableStateFlow<Set<LocalDate>>(emptySet())
     override val dayOffDates: StateFlow<Set<LocalDate>> = _dayOffDates.asStateFlow()
 
+    private val rescheduledInferredIds = mutableSetOf<String>()
     private var makeupSequence: Int = 1
     private var exceptionalSequence: Int = 1
 
@@ -109,17 +120,62 @@ class InMemoryScheduleRepository(
         }
     }
 
-    override fun getSessionById(id: String): ClassSession? =
-        _sessions.value.firstOrNull { it.id == id }
+    override fun getSessionById(id: String): ClassSession? {
+        _sessions.value.firstOrNull { it.id == id }?.let { return it }
+        return resolveInferredSession(id)
+    }
 
     override fun activeLiveSession(): ClassSession? =
         _sessions.value.firstOrNull { it.status == ClassSessionStatus.LIVE }
 
-    override fun getAttendanceForClass(classId: String): List<StudentAttendanceEntry> =
-        _attendanceByClass.value[classId].orEmpty()
+    override fun getAttendanceForClass(classId: String): List<StudentAttendanceEntry> {
+        _attendanceByClass.value[classId]?.let { return it }
+        val inferred = resolveInferredSession(classId) ?: return emptyList()
+        return enrolledRosterForGroup(inferred.groupId)
+    }
+
+    override fun sessionsInRange(startDate: LocalDate, endDate: LocalDate): List<ClassSession> {
+        val storedInRange = _sessions.value.filter { it.date in startDate..endDate }
+        val activeGroups = groupsRepository?.groups?.value.orEmpty()
+        if (activeGroups.isEmpty() || endDate < startDate) {
+            return storedInRange.sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+        }
+
+        val today = dateProvider.today()
+        val storedIds = _sessions.value.map { it.id }.toSet()
+        val storedRegularByGroupAndDate = _sessions.value
+            .filter { it.type == ClassSessionType.REGULAR }
+            .map { it.groupId to it.date }
+            .toSet()
+
+        val inferredSessions = mutableListOf<ClassSession>()
+        activeGroups.forEach { group ->
+            if (group.daysOfWeek.isEmpty()) return@forEach
+            val groupStart = group.createdDate ?: today
+            val effectiveStart = if (startDate > groupStart) startDate else groupStart
+            if (effectiveStart > endDate) return@forEach
+
+            var date = effectiveStart
+            while (date <= endDate) {
+                if (date.dayOfWeek in group.daysOfWeek) {
+                    val inferredId = inferredSessionId(group.id, date)
+                    val alreadyStored = inferredId in storedIds ||
+                        inferredId in rescheduledInferredIds ||
+                        (group.id to date) in storedRegularByGroupAndDate
+                    if (!alreadyStored) {
+                        inferredSessions += buildInferredSession(group, date, today)
+                    }
+                }
+                date = date.plus(1, DateTimeUnit.DAY)
+            }
+        }
+
+        return (storedInRange + inferredSessions)
+            .sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+    }
 
     override fun startAttendance(classId: String): Boolean {
-        val target = getSessionById(classId) ?: return false
+        val target = ensureMaterialized(classId) ?: return false
         if (target.status != ClassSessionStatus.UPCOMING && target.status != ClassSessionStatus.LIVE) {
             return false
         }
@@ -135,9 +191,12 @@ class InMemoryScheduleRepository(
         newStartTimeLabel: String,
         newEndTimeLabel: String,
     ): Boolean {
-        val target = getSessionById(classId) ?: return false
+        val target = ensureMaterialized(classId) ?: return false
         if (target.status != ClassSessionStatus.UPCOMING && target.status != ClassSessionStatus.LIVE) {
             return false
+        }
+        if (classId.startsWith(INFERRED_ID_PREFIX) && target.date != newDate) {
+            rescheduledInferredIds += classId
         }
         updateSession(classId) {
             it.copy(
@@ -150,7 +209,7 @@ class InMemoryScheduleRepository(
     }
 
     override fun cancelClass(classId: String, reason: String): Boolean {
-        val target = getSessionById(classId) ?: return false
+        val target = ensureMaterialized(classId) ?: return false
         if (target.status != ClassSessionStatus.UPCOMING && target.status != ClassSessionStatus.LIVE) {
             return false
         }
@@ -165,6 +224,7 @@ class InMemoryScheduleRepository(
     }
 
     override fun updateLessonNotes(classId: String, notes: String) {
+        ensureMaterialized(classId) ?: return
         updateSession(classId) {
             it.copy(topicNote = notes.trim().ifEmpty { null })
         }
@@ -175,6 +235,7 @@ class InMemoryScheduleRepository(
         studentId: String,
         status: AttendanceStatus,
     ) {
+        ensureMaterialized(classId) ?: return
         _attendanceByClass.update { map ->
             val currentRoster = map[classId] ?: return@update map
             val updatedRoster = currentRoster.map { entry ->
@@ -185,6 +246,7 @@ class InMemoryScheduleRepository(
     }
 
     override fun markAllPresent(classId: String) {
+        ensureMaterialized(classId) ?: return
         _attendanceByClass.update { map ->
             val currentRoster = map[classId] ?: return@update map
             val updatedRoster = currentRoster.map { it.copy(status = AttendanceStatus.PRESENT) }
@@ -193,6 +255,7 @@ class InMemoryScheduleRepository(
     }
 
     override fun checkInByQrCode(classId: String, rawCode: String): QrCheckInResult {
+        ensureMaterialized(classId)
         val normalized = rawCode.trim()
         if (normalized.isEmpty()) {
             return QrCheckInResult.NotFound("")
@@ -210,7 +273,7 @@ class InMemoryScheduleRepository(
     }
 
     override fun completeClass(classId: String, lessonNotes: String?): Boolean {
-        val target = getSessionById(classId) ?: return false
+        val target = ensureMaterialized(classId) ?: return false
         if (target.status == ClassSessionStatus.MISSED || target.status == ClassSessionStatus.CANCELLED) {
             return false
         }
@@ -230,7 +293,7 @@ class InMemoryScheduleRepository(
         endTimeLabel: String,
         topicNote: String?,
     ): ClassSession? {
-        val source = getSessionById(sourceClassId) ?: return null
+        val source = ensureMaterialized(sourceClassId) ?: return null
         if (source.status != ClassSessionStatus.MISSED && source.status != ClassSessionStatus.CANCELLED) {
             return null
         }
@@ -319,21 +382,54 @@ class InMemoryScheduleRepository(
     }
 
     override fun syncGroupSchedule(group: StudyGroup) {
+        // When GroupsRepository is wired, regular calendar classes are inferred dynamically
+        // in sessionsInRange(...). Still keep stored sessions' groupName/grade updated and
+        // clean up stale materialized upcoming sessions if schedule changed.
+        if (groupsRepository != null) {
+            val endTimeLabel = computeEndTimeLabel(group.startTimeLabel, group.durationMinutes)
+            val staleIds = mutableSetOf<String>()
+            val updatedSessions = _sessions.value.mapNotNull { session ->
+                if (session.groupId != group.id) {
+                    session
+                } else if (
+                    session.id.startsWith(INFERRED_ID_PREFIX) &&
+                    session.type == ClassSessionType.REGULAR &&
+                    session.status == ClassSessionStatus.UPCOMING &&
+                    session.topicNote == null &&
+                    session.id !in rescheduledInferredIds
+                ) {
+                    staleIds += session.id
+                    null
+                } else if (session.type != ClassSessionType.MAKEUP) {
+                    session.copy(
+                        groupName = group.displayName,
+                        grade = group.grade,
+                        startTimeLabel = if (session.type == ClassSessionType.REGULAR && session.status == ClassSessionStatus.UPCOMING && session.id !in rescheduledInferredIds) {
+                            group.startTimeLabel
+                        } else {
+                            session.startTimeLabel
+                        },
+                        endTimeLabel = if (session.type == ClassSessionType.REGULAR && session.status == ClassSessionStatus.UPCOMING && session.id !in rescheduledInferredIds) {
+                            endTimeLabel
+                        } else {
+                            session.endTimeLabel
+                        },
+                    )
+                } else {
+                    session
+                }
+            }
+            if (staleIds.isNotEmpty()) {
+                _attendanceByClass.update { it - staleIds }
+            }
+            _sessions.value = updatedSessions.sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+            return
+        }
+
         val today = dateProvider.today()
         val endTimeLabel = computeEndTimeLabel(group.startTimeLabel, group.durationMinutes)
         val idPrefix = "cls-sched-${group.id}-"
-
-        val enrolledRoster = studentsRepository?.students?.value
-            ?.filter { it.groupId == group.id }
-            ?.map { student ->
-                StudentAttendanceEntry(
-                    studentId = student.id,
-                    studentName = student.fullName,
-                    qrCode = student.qrCode,
-                    status = AttendanceStatus.ABSENT,
-                )
-            }
-            .orEmpty()
+        val enrolledRoster = enrolledRosterForGroup(group.id)
 
         val currentSessions = _sessions.value
         val replacedIds = currentSessions
@@ -401,6 +497,64 @@ class InMemoryScheduleRepository(
             .sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
     }
 
+    private fun enrolledRosterForGroup(groupId: String): List<StudentAttendanceEntry> =
+        studentsRepository?.students?.value
+            ?.filter { it.groupId == groupId }
+            ?.map { student ->
+                StudentAttendanceEntry(
+                    studentId = student.id,
+                    studentName = student.fullName,
+                    qrCode = student.qrCode,
+                    status = AttendanceStatus.ABSENT,
+                )
+            }
+            .orEmpty()
+
+    private fun buildInferredSession(
+        group: StudyGroup,
+        date: LocalDate,
+        today: LocalDate,
+    ): ClassSession {
+        val enrolledCount = studentsRepository?.students?.value?.count { it.groupId == group.id } ?: 0
+        return ClassSession(
+            id = inferredSessionId(group.id, date),
+            groupId = group.id,
+            groupName = group.displayName,
+            grade = group.grade,
+            date = date,
+            startTimeLabel = group.startTimeLabel,
+            endTimeLabel = computeEndTimeLabel(group.startTimeLabel, group.durationMinutes),
+            studentCount = maxOf(group.enrolledStudentCount, enrolledCount),
+            status = if (date < today) ClassSessionStatus.MISSED else ClassSessionStatus.UPCOMING,
+            type = ClassSessionType.REGULAR,
+            contentType = ClassContentType.EXPLANATION,
+            topicNote = null,
+        )
+    }
+
+    private fun resolveInferredSession(classId: String): ClassSession? {
+        val (groupId, date) = parseInferredSessionId(classId) ?: return null
+        val group = groupsRepository?.getGroupById(groupId) ?: return null
+        return buildInferredSession(group, date, dateProvider.today())
+    }
+
+    private fun ensureMaterialized(classId: String): ClassSession? {
+        _sessions.value.firstOrNull { it.id == classId }?.let { return it }
+        val inferred = resolveInferredSession(classId) ?: return null
+        val roster = enrolledRosterForGroup(inferred.groupId)
+        _attendanceByClass.update { map ->
+            if (classId in map) map else map + (classId to roster)
+        }
+        _sessions.update { list ->
+            if (list.any { it.id == classId }) {
+                list
+            } else {
+                (list + inferred).sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })
+            }
+        }
+        return inferred
+    }
+
     override fun syncStudentToGroupSessions(student: StudentRecord) {
         val targetSessions = _sessions.value.filter {
             it.groupId == student.groupId &&
@@ -451,6 +605,53 @@ class InMemoryScheduleRepository(
 
     companion object {
         const val SCHEDULE_HORIZON_DAYS: Int = 180
+        const val INFERRED_ID_PREFIX: String = "cls-inferred-"
+
+        fun inferredSessionId(groupId: String, date: LocalDate): String =
+            "$INFERRED_ID_PREFIX$groupId-$date"
+
+        fun parseInferredSessionId(classId: String): Pair<String, LocalDate>? {
+            if (!classId.startsWith(INFERRED_ID_PREFIX)) return null
+            val remainder = classId.removePrefix(INFERRED_ID_PREFIX)
+            // ISO date YYYY-MM-DD is 10 chars, preceded by '-'
+            if (remainder.length < 12) return null
+            val datePart = remainder.takeLast(10)
+            val separatorIndex = remainder.length - 11
+            if (remainder[separatorIndex] != '-') return null
+            val groupId = remainder.substring(0, separatorIndex)
+            if (groupId.isBlank()) return null
+            val parsedDate = runCatching { LocalDate.parse(datePart) }.getOrNull() ?: return null
+            return groupId to parsedDate
+        }
+
+        fun parseTime24Hour(label: String): Pair<Int, Int>? {
+            val normalized = AuthValidator.normalizeDigits(label.trim())
+            val timeMatch = Regex("""(\d{1,2}):(\d{2})""").find(normalized) ?: return null
+            val rawHour = timeMatch.groupValues[1].toIntOrNull() ?: return null
+            val rawMinute = timeMatch.groupValues[2].toIntOrNull() ?: return null
+            val isPm = normalized.contains("م") || normalized.contains("PM", ignoreCase = true)
+            val isAm = normalized.contains("ص") || normalized.contains("AM", ignoreCase = true)
+            val hour24 = when {
+                isPm -> if (rawHour % 12 == 0) 12 else (rawHour % 12) + 12
+                isAm -> if (rawHour % 12 == 0) 0 else rawHour % 12
+                else -> rawHour.coerceIn(0, 23)
+            }
+            return hour24 to rawMinute.coerceIn(0, 59)
+        }
+
+        fun formatArabic12HourTime(hour24: Int, minute: Int): String {
+            val safeHour = ((hour24 % 24) + 24) % 24
+            val safeMinute = minute.coerceIn(0, 59)
+            val isPm = safeHour >= 12
+            val hour12 = when (val h = safeHour % 12) {
+                0 -> 12
+                else -> h
+            }
+            val hh = hour12.toString().padStart(2, '0')
+            val mm = safeMinute.toString().padStart(2, '0')
+            val suffix = if (isPm) "م" else "ص"
+            return "$hh:$mm $suffix"
+        }
 
         fun computeEndTimeLabel(startTimeLabel: String, durationMinutes: Int): String {
             val normalized = AuthValidator.normalizeDigits(startTimeLabel.trim())

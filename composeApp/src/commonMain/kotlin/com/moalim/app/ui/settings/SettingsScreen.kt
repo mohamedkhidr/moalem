@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -54,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moalim.app.data.preferences.AppLanguage
 import com.moalim.app.ui.components.MoallemDropdown
 import com.moalim.app.ui.components.StitchStatusPill
+import com.moalim.app.ui.components.SupportedGradesPicker
 import com.moalim.app.ui.theme.MoallemPalette
 import com.moalim.app.ui.theme.MoallemTheme
 import moalim.composeapp.generated.resources.Res
@@ -426,7 +428,62 @@ fun SettingsScreen(
                 }
             }
 
-            // Section 2: Editable Teacher Profile & Identity (3-Col Desktop Grid)
+            // Section 2: Editable Supported Education Stages & Grades
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MoallemTheme.colors.surfaceContainerLowest,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.School,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = "المراحل والصفوف الدراسية المدعومة",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        StitchStatusPill(
+                            label = "${uiState.supportedGrades.size} صفوف",
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Text(
+                        text = "يمكنك اختيار وتعديل المراحل الدراسية (ابتدائي، إعدادي، ثانوي) في أي وقت، وستظهر تلقائيًا في المجموعات والطلاب والجدول.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    SupportedGradesPicker(
+                        selectedGrades = uiState.supportedGrades,
+                        onToggleGrade = viewModel::toggleSupportedGrade,
+                        onToggleStage = viewModel::toggleSupportedStage,
+                    )
+                }
+            }
+
+            // Section 3: Editable Teacher Profile & Identity (3-Col Desktop Grid)
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MoallemTheme.colors.surfaceContainerLowest,

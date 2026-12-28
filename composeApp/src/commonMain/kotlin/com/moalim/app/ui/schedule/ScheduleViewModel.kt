@@ -8,6 +8,7 @@ import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionType
 import com.moalim.app.domain.model.ClassStatusFilter
 import com.moalim.app.domain.model.SecondaryGrade
+import com.moalim.app.domain.model.StudyGroup
 import com.moalim.app.domain.schedule.CalendarCalculator
 import com.moalim.app.domain.schedule.CalendarDayCell
 import com.moalim.app.domain.schedule.DateProvider
@@ -95,6 +96,7 @@ class ScheduleViewModel(
 
     val sessionsSource: StateFlow<List<ClassSession>> = scheduleRepository.sessions
     val dayOffSource: StateFlow<Set<LocalDate>> = scheduleRepository.dayOffDates
+    val groupsSource: StateFlow<List<StudyGroup>>? = groupsRepository?.groups
 
     fun refresh() {
         val current = _uiState.value
@@ -390,7 +392,6 @@ class ScheduleViewModel(
         isDrawerOpen: Boolean,
         previewSessionId: String?,
     ): ScheduleUiState {
-        val allSessions = scheduleRepository.sessions.value
         val dayOffDates = scheduleRepository.dayOffDates.value
         val availableGroups = computeGroupOptions(selectedGrade)
 
@@ -404,6 +405,9 @@ class ScheduleViewModel(
                 month = displayedAnchorDate.month,
             )
         }
+        val rangeStart = minOf(visibleDays.first().date, selectedDate)
+        val rangeEnd = maxOf(visibleDays.last().date, selectedDate)
+        val allSessions = scheduleRepository.sessionsInRange(rangeStart, rangeEnd)
         val headerTitle = when (calendarMode) {
             CalendarViewMode.DAILY -> CalendarCalculator.formatFullArabicDate(selectedDate)
             CalendarViewMode.WEEKLY -> CalendarCalculator.formatWeekRangeLabel(displayedAnchorDate)

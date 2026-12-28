@@ -201,5 +201,74 @@ class GroupFormViewModelTest {
         assertEquals("01:00 م", InMemoryScheduleRepository.computeEndTimeLabel("12:00 م", 60))
         assertEquals("12:30 ص", InMemoryScheduleRepository.computeEndTimeLabel("11:30 م", 60))
         assertEquals("01:30 ص", InMemoryScheduleRepository.computeEndTimeLabel("12:00 ص", 90))
+
+        // Time picker 12-hour <-> 24-hour parsing & formatting round-trip
+        assertEquals(8 to 15, InMemoryScheduleRepository.parseTime24Hour("08:15 ص"))
+        assertEquals("08:15 ص", InMemoryScheduleRepository.formatArabic12HourTime(8, 15))
+        assertEquals(16 to 45, InMemoryScheduleRepository.parseTime24Hour("04:45 م"))
+        assertEquals("04:45 م", InMemoryScheduleRepository.formatArabic12HourTime(16, 45))
+        assertEquals(0 to 30, InMemoryScheduleRepository.parseTime24Hour("12:30 ص"))
+        assertEquals("12:30 ص", InMemoryScheduleRepository.formatArabic12HourTime(0, 30))
+        assertEquals(12 to 0, InMemoryScheduleRepository.parseTime24Hour("12:00 م"))
+        assertEquals("12:00 م", InMemoryScheduleRepository.formatArabic12HourTime(12, 0))
+    }
+
+    @Test
+    fun calendarDynamicallyInfersClassesFromCurrentGroupsAcrossAnyFutureMonth() {
+        val monday = LocalDate(2026, 4, 20)
+        val dateProvider = object : DateProvider {
+            override fun today(): LocalDate = monday
+        }
+        val groupsRepo = InMemoryGroupsRepository(seedData = false, dateProvider = dateProvider)
+        val studentsRepo = InMemoryStudentsRepository(seedData = false)
+        val scheduleRepo = InMemoryScheduleRepository(
+            dateProvider = dateProvider,
+            seedData = false,
+            studentsRepository = studentsRepo,
+            groupsRepository = groupsRepo,
+        )
+        val scheduleVm = ScheduleViewModel(scheduleRepo, dateProvider, groupsRepo)
+        assertTrue(scheduleVm.uiState.value.sessionsByDate.isEmpty())
+
+        // Create a Preparatory group on Monday & Wednesday at 03:15 م
+        val formVm = GroupFormViewModel(
+            groupId = null,
+            groupsRepository = groupsRepo,
+            scheduleRepository = scheduleRepo,
+        )
+        formVm.onNameChange("أولى إعدادي علوم")
+        formVm.onGradeChange(SecondaryGrade.PREP_ONE)
+        formVm.toggleDay(DayOfWeek.SATURDAY)
+        formVm.toggleDay(DayOfWeek.TUESDAY)
+        formVm.toggleDay(DayOfWeek.MONDAY)
+        formVm.toggleDay(DayOfWeek.WEDNESDAY)
+        formVm.onStartTimeChange("03:15 م")
+        formVm.onDurationChange(90)
+        formVm.onMonthlyFeeChange("300")
+        assertTrue(formVm.submit())
+
+        // Calendar infers sessions for today and future months dynamically (even 10 months ahead!)
+        scheduleVm.refresh()
+        assertEquals(1, scheduleVm.uiState.value.selectedDaySessions.size)
+        val inferredToday = scheduleVm.uiState.value.selectedDaySessions.first()
+        assertEquals(SecondaryGrade.PREP_ONE, inferredToday.grade)
+        assertEquals("03:15 م", inferredToday.startTimeLabel)
+        assertEquals("04:45 م", inferredToday.endTimeLabel)
+
+        // Past dates before group creation are NOT inferred
+        val pastRange = scheduleRepo.sessionsInRange(LocalDate(2026, 4, 1), LocalDate(2026, 4, 19))
+        assertTrue(pastRange.isEmpty())
+
+        // Far future month (Feb 2027) still infers Monday & Wednesday sessions!
+        val futureFeb2027 = scheduleRepo.sessionsInRange(LocalDate(2027, 2, 1), LocalDate(2027, 2, 28))
+        assertEquals(8, futureFeb2027.size)
+        assertTrue(futureFeb2027.all { it.date.dayOfWeek == DayOfWeek.MONDAY || it.date.dayOfWeek == DayOfWeek.WEDNESDAY })
+
+        // Rescheduling an inferred session materializes it without duplicating on the original date
+        val rescheduledDate = LocalDate(2026, 4, 21)
+        assertTrue(scheduleRepo.rescheduleClass(inferredToday.id, rescheduledDate, "05:00 م", "06:30 م"))
+        val weekRange = scheduleRepo.sessionsInRange(LocalDate(2026, 4, 20), LocalDate(2026, 4, 26))
+        assertTrue(weekRange.none { it.date == monday })
+        assertTrue(weekRange.any { it.date == rescheduledDate && it.startTimeLabel == "05:00 م" })
     }
 }

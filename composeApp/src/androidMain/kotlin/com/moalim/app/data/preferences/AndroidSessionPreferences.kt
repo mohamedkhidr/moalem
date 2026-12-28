@@ -1,6 +1,7 @@
 package com.moalim.app.data.preferences
 
 import android.content.Context
+import com.moalim.app.domain.model.SecondaryGrade
 
 class AndroidSessionPreferences(
     context: Context,
@@ -13,12 +14,16 @@ class AndroidSessionPreferences(
         val name = prefs.getString(SessionPreferences.KEY_TEACHER_NAME, null)
         val subject = prefs.getString(SessionPreferences.KEY_TEACHER_SUBJECT, null)
         val identifier = prefs.getString(SessionPreferences.KEY_TEACHER_IDENTIFIER, null)
+        val supportedGrades = SecondaryGrade.deserialize(
+            prefs.getString(SessionPreferences.KEY_SUPPORTED_GRADES, null),
+        )
 
         val profile = if (!name.isNullOrBlank() && !subject.isNullOrBlank()) {
             TeacherProfile(
                 fullName = name,
                 subject = subject,
                 identifier = identifier.orEmpty(),
+                supportedGrades = supportedGrades,
             )
         } else {
             null
@@ -28,6 +33,7 @@ class AndroidSessionPreferences(
             hasCompletedOnboarding = onboardingCompleted,
             isAuthenticated = isAuthenticated,
             teacherProfile = profile,
+            supportedGrades = supportedGrades,
         )
     }
 
@@ -44,6 +50,19 @@ class AndroidSessionPreferences(
             .putString(SessionPreferences.KEY_TEACHER_NAME, profile.fullName)
             .putString(SessionPreferences.KEY_TEACHER_SUBJECT, profile.subject)
             .putString(SessionPreferences.KEY_TEACHER_IDENTIFIER, profile.identifier)
+            .putString(
+                SessionPreferences.KEY_SUPPORTED_GRADES,
+                SecondaryGrade.serialize(profile.supportedGrades),
+            )
+            .apply()
+    }
+
+    override fun saveSupportedGrades(grades: Set<SecondaryGrade>) {
+        prefs.edit()
+            .putString(
+                SessionPreferences.KEY_SUPPORTED_GRADES,
+                SecondaryGrade.serialize(grades),
+            )
             .apply()
     }
 

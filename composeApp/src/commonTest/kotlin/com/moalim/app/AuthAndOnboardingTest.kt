@@ -4,6 +4,8 @@ import com.moalim.app.data.preferences.SessionPreferences
 import com.moalim.app.data.preferences.SessionState
 import com.moalim.app.data.preferences.TeacherProfile
 import com.moalim.app.data.repository.SessionRepository
+import com.moalim.app.domain.model.EducationStage
+import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.validation.AuthValidator
 import com.moalim.app.ui.auth.AuthMode
 import com.moalim.app.ui.auth.AuthViewModel
@@ -33,6 +35,14 @@ class AuthAndOnboardingTest {
                 hasCompletedOnboarding = true,
                 isAuthenticated = true,
                 teacherProfile = profile,
+                supportedGrades = profile.supportedGrades,
+            )
+        }
+
+        override fun saveSupportedGrades(grades: Set<SecondaryGrade>) {
+            state = state.copy(
+                supportedGrades = grades,
+                teacherProfile = state.teacherProfile?.copy(supportedGrades = grades),
             )
         }
 
@@ -164,5 +174,39 @@ class AuthAndOnboardingTest {
         repository.signOut()
         assertFalse(repository.sessionState.value.isAuthenticated)
         assertTrue(repository.sessionState.value.hasCompletedOnboarding)
+    }
+
+    @Test
+    fun onboardingAndRegistrationPersistPrimaryPrepAndSecondaryGrades() {
+        val prefs = FakeSessionPreferences()
+        val repository = SessionRepository(prefs)
+
+        // Onboarding selects Primary + Preparatory stages
+        val onboardingVm = OnboardingViewModel(repository)
+        onboardingVm.toggleStage(EducationStage.PREPARATORY)
+        onboardingVm.toggleGrade(SecondaryGrade.PRIMARY_SIX)
+        onboardingVm.complete()
+
+        assertTrue(SecondaryGrade.PREP_ONE in repository.sessionState.value.supportedGrades)
+        assertTrue(SecondaryGrade.PRIMARY_SIX in repository.sessionState.value.supportedGrades)
+
+        // Auth Register inherits those grades and allows adjusting them before signup
+        val authVm = AuthViewModel(repository)
+        authVm.switchMode(AuthMode.REGISTER)
+        assertTrue(SecondaryGrade.PREP_ONE in authVm.uiState.value.supportedGrades)
+        authVm.toggleSupportedStage(EducationStage.PRIMARY)
+        authVm.onFullNameChange("أ. أحمد علي")
+        authVm.onSubjectChange("علوم")
+        authVm.onIdentifierChange("01099887766")
+        authVm.onPasswordChange("pass1234")
+        authVm.onConfirmPasswordChange("pass1234")
+        assertTrue(authVm.submit())
+
+        val persisted = prefs.loadSession()
+        assertTrue(EducationStage.PRIMARY.grades.all { it in persisted.supportedGrades })
+        assertEquals(
+            persisted.supportedGrades,
+            SecondaryGrade.deserialize(SecondaryGrade.serialize(persisted.supportedGrades)),
+        )
     }
 }

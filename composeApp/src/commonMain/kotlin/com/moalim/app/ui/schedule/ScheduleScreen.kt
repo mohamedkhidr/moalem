@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.data.repository.SessionRepository
 import com.moalim.app.domain.model.ClassContentType
 import com.moalim.app.domain.model.ClassSession
 import com.moalim.app.domain.model.ClassSessionStatus
@@ -68,6 +70,7 @@ import com.moalim.app.ui.components.StitchNumericBadge
 import com.moalim.app.ui.components.StitchSegmentedTabs
 import com.moalim.app.ui.components.StitchStatusPill
 import com.moalim.app.ui.components.containerColors
+import com.moalim.app.ui.components.localizedCompactCode
 import com.moalim.app.ui.components.localizedLabel
 import com.moalim.app.ui.components.localizedShortLabel
 import com.moalim.app.ui.theme.MoallemTheme
@@ -79,9 +82,6 @@ import moalim.composeapp.generated.resources.action_close
 import moalim.composeapp.generated.resources.action_reset
 import moalim.composeapp.generated.resources.action_today
 import moalim.composeapp.generated.resources.grade_all
-import moalim.composeapp.generated.resources.grade_one_chip
-import moalim.composeapp.generated.resources.grade_three_chip
-import moalim.composeapp.generated.resources.grade_two_chip
 import moalim.composeapp.generated.resources.ic_day_off
 import moalim.composeapp.generated.resources.ic_empty_calendar
 import moalim.composeapp.generated.resources.schedule_create_class
@@ -114,6 +114,7 @@ import moalim.composeapp.generated.resources.schedule_title_monthly
 import moalim.composeapp.generated.resources.schedule_title_weekly
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -131,12 +132,18 @@ fun ScheduleScreen(
     onStartAttendance: ((classId: String) -> Unit)? = null,
     onAddExceptionalClass: (() -> Unit)? = null,
     viewModel: ScheduleViewModel = koinViewModel(),
+    sessionRepository: SessionRepository = koinInject(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sessionsSource by viewModel.sessionsSource.collectAsStateWithLifecycle()
     val dayOffSource by viewModel.dayOffSource.collectAsStateWithLifecycle()
+    val groupsSource = viewModel.groupsSource?.collectAsStateWithLifecycle()?.value
+    val sessionState by sessionRepository.sessionState.collectAsStateWithLifecycle()
+    val activeGrades = remember(sessionState.supportedGrades, groupsSource) {
+        (sessionState.supportedGrades + groupsSource.orEmpty().map { it.grade }).sortedBy { it.ordinal }
+    }
 
-    LaunchedEffect(sessionsSource, dayOffSource) {
+    LaunchedEffect(sessionsSource, dayOffSource, groupsSource) {
         viewModel.refresh()
     }
 
@@ -239,6 +246,7 @@ fun ScheduleScreen(
                     ) {
                         DesktopFiveAxisFilterSidebar(
                             uiState = uiState,
+                            activeGrades = activeGrades,
                             onSelectGrade = viewModel::selectGradeFilter,
                             onSelectGroup = viewModel::selectGroupFilter,
                             onSelectContent = viewModel::selectContentFilter,
@@ -379,10 +387,11 @@ fun ScheduleScreen(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                     ) {
-                        GradeLegendDot(stringResource(Res.string.grade_one_chip), MoallemTheme.colors.gradeOne)
-                        GradeLegendDot(stringResource(Res.string.grade_two_chip), MoallemTheme.colors.gradeTwo)
-                        GradeLegendDot(stringResource(Res.string.grade_three_chip), MoallemTheme.colors.gradeThree)
+                        activeGrades.take(4).forEach { grade ->
+                            GradeLegendDot(grade.localizedCompactCode(), grade.containerColors().third)
+                        }
                     }
                 }
 
@@ -407,6 +416,7 @@ fun ScheduleScreen(
 
                 MobileFiveAxisFilterCard(
                     uiState = uiState,
+                    activeGrades = activeGrades,
                     onSelectGrade = viewModel::selectGradeFilter,
                     onSelectGroup = viewModel::selectGroupFilter,
                     onSelectContent = viewModel::selectContentFilter,
@@ -500,6 +510,7 @@ fun ScheduleScreen(
 @Composable
 private fun DesktopFiveAxisFilterSidebar(
     uiState: ScheduleUiState,
+    activeGrades: List<SecondaryGrade>,
     onSelectGrade: (SecondaryGrade?) -> Unit,
     onSelectGroup: (String?) -> Unit,
     onSelectContent: (ClassContentType?) -> Unit,
@@ -581,7 +592,7 @@ private fun DesktopFiveAxisFilterSidebar(
                     selected = uiState.selectedGrade == null,
                     onClick = { onSelectGrade(null) },
                 )
-                SecondaryGrade.entries.forEach { grade ->
+                activeGrades.forEach { grade ->
                     val (_, _, dot) = grade.containerColors()
                     SidebarGradeOption(
                         label = grade.localizedShortLabel(),
@@ -695,6 +706,7 @@ private fun DesktopFiveAxisFilterSidebar(
 @Composable
 private fun MobileFiveAxisFilterCard(
     uiState: ScheduleUiState,
+    activeGrades: List<SecondaryGrade>,
     onSelectGrade: (SecondaryGrade?) -> Unit,
     onSelectGroup: (String?) -> Unit,
     onSelectContent: (ClassContentType?) -> Unit,
@@ -772,7 +784,7 @@ private fun MobileFiveAxisFilterCard(
                     selected = uiState.selectedGrade == null,
                     onClick = { onSelectGrade(null) },
                 )
-                SecondaryGrade.entries.forEach { grade ->
+                activeGrades.forEach { grade ->
                     FilterMiniChip(
                         label = grade.localizedShortLabel(),
                         selected = uiState.selectedGrade == grade,
@@ -1575,11 +1587,7 @@ private fun CalendarDayCellTile(
                     sessions.take(2).forEach { session ->
                         val (statusBg, statusFg) = statusBadgeColors(session.status, isDark = isDark)
                         val (_, _, gradeDot) = session.grade.containerColors()
-                        val gradeChip = when (session.grade) {
-                            SecondaryGrade.GRADE_ONE -> stringResource(Res.string.grade_one_chip)
-                            SecondaryGrade.GRADE_TWO -> stringResource(Res.string.grade_two_chip)
-                            SecondaryGrade.GRADE_THREE -> stringResource(Res.string.grade_three_chip)
-                        }
+                        val gradeChip = session.grade.localizedCompactCode()
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = statusBg,
