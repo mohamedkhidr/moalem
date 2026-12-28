@@ -22,8 +22,10 @@ interface GroupsRepository {
     ): StudyGroup
 }
 
-class InMemoryGroupsRepository : GroupsRepository {
-    private val _groups = MutableStateFlow(seedGroups())
+class InMemoryGroupsRepository(
+    seedData: Boolean = true,
+) : GroupsRepository {
+    private val _groups = MutableStateFlow(if (seedData) seedGroups() else emptyList())
     override val groups: StateFlow<List<StudyGroup>> = _groups.asStateFlow()
     private var nextCustomId: Int = 1
 

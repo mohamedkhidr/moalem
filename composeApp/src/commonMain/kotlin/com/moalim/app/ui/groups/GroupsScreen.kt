@@ -195,7 +195,7 @@ fun GroupsScreen(
     val attendanceAvgPercent = if (rosterEntries.isNotEmpty()) {
         (attendedNames.size * 100) / rosterEntries.size
     } else {
-        93
+        0
     }
 
     val completedCount = groupSessions.count { it.status == ClassSessionStatus.COMPLETED }

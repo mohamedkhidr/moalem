@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.moalim.app.data.repository.ScheduleRepository
+import com.moalim.app.domain.model.AttendanceStatus
 import com.moalim.app.domain.model.PaymentStatus
 import com.moalim.app.domain.model.SecondaryGrade
 import com.moalim.app.domain.model.StudentRecord
@@ -72,6 +74,7 @@ import moalim.composeapp.generated.resources.students_subtitle
 import moalim.composeapp.generated.resources.students_title
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -85,10 +88,12 @@ import org.koin.compose.viewmodel.koinViewModel
 fun StudentsScreen(
     onAddStudent: () -> Unit,
     viewModel: StudentsViewModel = koinViewModel(),
+    scheduleRepository: ScheduleRepository = koinInject(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val studentsSource by viewModel.studentsSource.collectAsStateWithLifecycle()
     val groupsSource by viewModel.groupsSource.collectAsStateWithLifecycle()
+    val attendanceByClass by scheduleRepository.attendanceByClass.collectAsStateWithLifecycle()
 
     LaunchedEffect(studentsSource, groupsSource) {
         viewModel.refresh()
@@ -269,9 +274,16 @@ fun StudentsScreen(
                 // Stitch Featured Student Search Result Detail Card (3 Columns on Desktop)
                 if (featuredStudent != null) {
                     val whatsappSent = featuredStudent.id in whatsappSentIds
+                    val studentAttendanceEntries = attendanceByClass.values
+                        .flatten()
+                        .filter { it.studentId == featuredStudent.id || it.qrCode == featuredStudent.qrCode }
+                    val totalSessions = studentAttendanceEntries.size
+                    val attendedSessions = studentAttendanceEntries.count { it.status != AttendanceStatus.ABSENT }
                     StitchFeaturedStudentDetailCard(
                         student = featuredStudent,
                         groupName = groupNameById[featuredStudent.groupId] ?: "—",
+                        attendedSessions = attendedSessions,
+                        totalSessions = totalSessions,
                         isDesktop = isDesktop,
                         whatsappSent = whatsappSent,
                         onOpenQr = { viewModel.openQrDialog(featuredStudent) },
@@ -365,23 +377,16 @@ fun StudentsScreen(
 private fun StitchFeaturedStudentDetailCard(
     student: StudentRecord,
     groupName: String,
+    attendedSessions: Int,
+    totalSessions: Int,
     isDesktop: Boolean,
     whatsappSent: Boolean,
     onOpenQr: () -> Unit,
     onSendWhatsApp: () -> Unit,
 ) {
     val (payBg, payFg) = paymentBadgeColors(student.paymentStatus, isDark = MoallemTheme.colors.isDark)
-    // Deterministic realistic attendance & exam figures from student id hash
-    val seed = student.id.hashCode().let { if (it < 0) -it else it }
-    val attendedSessions = 16 + (seed % 5)
-    val totalSessions = 20
-    val attendancePct = (attendedSessions * 100) / totalSessions
-    val performancePct = 82 + (seed % 16)
-    val examScores = listOf(
-        "اختبار الجبر الشهري" to "${17 + (seed % 4)}/20",
-        "تقييم المثلثات" to "${16 + ((seed / 3) % 5)}/20",
-        "الاختبار التراكمي" to "${25 + ((seed / 5) % 6)}/30",
-    )
+    val attendancePct = if (totalSessions > 0) (attendedSessions * 100) / totalSessions else 0
+    val examScores = emptyList<Pair<String, String>>()
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -544,7 +549,11 @@ private fun StitchFeaturedStudentDetailCard(
                                 )
                             }
                             Text(
-                                text = "حضر $attendedSessions من $totalSessions حصة • غياب: ${totalSessions - attendedSessions} حصة",
+                                text = if (totalSessions > 0) {
+                                    "حضر $attendedSessions من $totalSessions حصة • غياب: ${totalSessions - attendedSessions} حصة"
+                                } else {
+                                    "لا توجد حصص مسجلة لهذا الطالب بعد"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -558,12 +567,12 @@ private fun StitchFeaturedStudentDetailCard(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = "الأداء التراكمي",
+                                    text = "نسبة الالتزام بالحضور",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Text(
-                                    text = "$performancePct%",
+                                    text = "$attendancePct%",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -577,7 +586,7 @@ private fun StitchFeaturedStudentDetailCard(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(performancePct / 100f)
+                                        .fillMaxWidth(attendancePct / 100f)
                                         .fillMaxHeight()
                                         .clip(CircleShape)
                                         .background(MaterialTheme.colorScheme.primary),
@@ -603,22 +612,30 @@ private fun StitchFeaturedStudentDetailCard(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        examScores.forEach { (examName, score) ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = examName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                StitchNumericBadge(
-                                    text = score,
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                )
+                        if (examScores.isEmpty()) {
+                            Text(
+                                text = "لا توجد اختبارات مسجلة لهذا الطالب بعد",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            examScores.forEach { (examName, score) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = examName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    StitchNumericBadge(
+                                        text = score,
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
                             }
                         }
                     }

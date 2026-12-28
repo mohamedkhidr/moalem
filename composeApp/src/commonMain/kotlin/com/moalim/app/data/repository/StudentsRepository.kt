@@ -26,11 +26,13 @@ interface StudentsRepository {
     ): Boolean
 }
 
-class InMemoryStudentsRepository : StudentsRepository {
-    private val _students = MutableStateFlow(seedStudents())
+class InMemoryStudentsRepository(
+    seedData: Boolean = true,
+) : StudentsRepository {
+    private val _students = MutableStateFlow(if (seedData) seedStudents() else emptyList())
     override val students: StateFlow<List<StudentRecord>> = _students.asStateFlow()
 
-    private var nextCodeNumber: Int = 201
+    private var nextCodeNumber: Int = if (seedData) 201 else 101
 
     override fun nextPreviewQrCode(): String = "MOALLEM-STU-$nextCodeNumber"
 

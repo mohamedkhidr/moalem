@@ -68,12 +68,16 @@ interface ScheduleRepository {
 
 class InMemoryScheduleRepository(
     dateProvider: DateProvider,
+    private val seedData: Boolean = true,
+    private val studentsRepository: StudentsRepository? = null,
 ) : ScheduleRepository {
-    private val initialSessions = seedWeekSessions(dateProvider.today())
+    private val initialSessions = if (seedData) seedWeekSessions(dateProvider.today()) else emptyList()
     private val _sessions = MutableStateFlow(initialSessions)
     override val sessions: StateFlow<List<ClassSession>> = _sessions.asStateFlow()
 
-    private val _attendanceByClass = MutableStateFlow(seedAttendanceRosters(initialSessions))
+    private val _attendanceByClass = MutableStateFlow(
+        if (seedData) seedAttendanceRosters(initialSessions) else emptyMap(),
+    )
     override val attendanceByClass: StateFlow<Map<String, List<StudentAttendanceEntry>>> =
         _attendanceByClass.asStateFlow()
 
@@ -254,6 +258,28 @@ class InMemoryScheduleRepository(
         contentType: ClassContentType,
     ): ClassSession {
         val newId = "cls-exceptional-${exceptionalSequence++}"
+        val enrolledFromRepo = studentsRepository?.students?.value
+            ?.filter { it.groupId == group.id }
+            ?.map { student ->
+                StudentAttendanceEntry(
+                    studentId = student.id,
+                    studentName = student.fullName,
+                    qrCode = student.qrCode,
+                    status = AttendanceStatus.ABSENT,
+                )
+            }
+        val roster = when {
+            !enrolledFromRepo.isNullOrEmpty() -> enrolledFromRepo
+            seedData -> BASE_STUDENTS.map { (id, name, qr) ->
+                StudentAttendanceEntry(
+                    studentId = id,
+                    studentName = name,
+                    qrCode = qr,
+                    status = AttendanceStatus.ABSENT,
+                )
+            }
+            else -> emptyList()
+        }
         val session = ClassSession(
             id = newId,
             groupId = group.id,
@@ -262,21 +288,13 @@ class InMemoryScheduleRepository(
             date = date,
             startTimeLabel = startTimeLabel.trim(),
             endTimeLabel = endTimeLabel.trim(),
-            studentCount = maxOf(group.enrolledStudentCount, BASE_STUDENTS.size),
+            studentCount = maxOf(group.enrolledStudentCount, roster.size),
             status = ClassSessionStatus.UPCOMING,
             type = ClassSessionType.EXCEPTIONAL,
             contentType = contentType,
             topicNote = topicNote?.trim()?.ifEmpty { null },
         )
 
-        val roster = BASE_STUDENTS.map { (id, name, qr) ->
-            StudentAttendanceEntry(
-                studentId = id,
-                studentName = name,
-                qrCode = qr,
-                status = AttendanceStatus.ABSENT,
-            )
-        }
         _attendanceByClass.update { it + (newId to roster) }
         _sessions.update { list ->
             (list + session).sortedWith(compareBy<ClassSession> { it.date }.thenBy { it.startTimeLabel })

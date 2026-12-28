@@ -36,7 +36,6 @@ import org.koin.core.module.dsl.singleOf
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
-import org.koin.dsl.bind
 import org.koin.dsl.module
 
 expect val platformModule: Module
@@ -48,9 +47,15 @@ val sharedModule: Module = module {
     singleOf(::ThemeRepository)
     singleOf(::LanguageRepository)
     singleOf(::SessionRepository)
-    singleOf(::InMemoryScheduleRepository) bind ScheduleRepository::class
-    singleOf(::InMemoryGroupsRepository) bind GroupsRepository::class
-    singleOf(::InMemoryStudentsRepository) bind StudentsRepository::class
+    single<GroupsRepository> { InMemoryGroupsRepository(seedData = false) }
+    single<StudentsRepository> { InMemoryStudentsRepository(seedData = false) }
+    single<ScheduleRepository> {
+        InMemoryScheduleRepository(
+            dateProvider = get(),
+            seedData = false,
+            studentsRepository = get(),
+        )
+    }
     viewModelOf(::ThemeViewModel)
     viewModelOf(::OnboardingViewModel)
     viewModelOf(::AuthViewModel)
